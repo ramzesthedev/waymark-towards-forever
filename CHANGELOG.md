@@ -2,8 +2,13 @@
 
 Not yet tested in the live game. The phone works on home Wi-Fi only until the Waymark server is online.
 
-## Not released yet: add-on 0.7.0, Waymark for PC 0.8.0
+## 9 December 2026: add-on 0.7.0, Waymark for PC 0.8.0
 
+- **Party members without Waymark.** The game itself tells Waymark whether a party member has a
+  quest that is in your log ("on it, progress unknown" or "not on it"). `/wm share` shares the quest
+  with the game's own Share and reads the game's answers: done it, already on it, not eligible,
+  accepted, declined, quest log full. What no add-on can know about them: objective counts, quests
+  that aren't in your log, and the quests they finished (unless a share tells you).
 - **Party on one quest.** Select a quest in your quest log (or `/wm quest NAME`): the panel's top
   shows you and every party member on that quest: on it with objective counts (3/8), ready to
   turn in, done, can take it, not yet (and why), or can't take it, plus where each member is

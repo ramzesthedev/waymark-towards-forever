@@ -399,20 +399,114 @@ local function objText(o)
   return table.concat(t, ", ")
 end
 
+----------------------------------------------------------------------
+-- Party members WITHOUT Waymark: what the game itself can tell
+--   - whether they have a quest that is in YOUR log (the game's own check)
+--   - when you share a quest (/waymark share), the game's reply: done it,
+--     already on it, not eligible, accepted, declined, log full, too far
+-- What no add-on can know about them: their objective counts, quests not in
+-- your log, and which quests they finished (unless a share tells you).
+----------------------------------------------------------------------
+
+local pushed = {}   -- name -> { [id] = { code, why, t } } from the game's replies to a quest share
+local pushQuest, pushAt
+
+local function unitOnQuest(unit, id)
+  if not unit then return nil end
+  local mine = false   -- the game answers reliably only for quests in your own log
+  for _, q in ipairs((ns.char() or {}).quests or {}) do if q.id == id then mine = true end end
+  if not mine then return nil end
+  if C_QuestLog and C_QuestLog.IsUnitOnQuest then
+    local v = call(C_QuestLog.IsUnitOnQuest, unit, id)
+    if v ~= nil then return safe(v) and true or false end
+  end
+  if type(UnitIsOnQuest) == "function" and type(GetQuestLogIndexByID) == "function" then
+    local idx = call(GetQuestLogIndexByID, id)
+    if idx and idx > 0 then local v = safe(call(UnitIsOnQuest, idx, unit)); return v == 1 or v == true end
+  end
+  return nil
+end
+ns.unitOnQuest = unitOnQuest
+
 -- One member's state on a quest: code, detail text
 function ns.memberOnQuest(name, id)
   local lg = logs[name] and logs[name].quests[id]
   if lg then return lg.c and "r" or "l", objText(lg.o) end
   local a = answers[name] and answers[name][id]
   if a then return a.code, a.why end
+  local pr = pushed[name] and pushed[name][id]
+  if pr and time() - pr.t < 1800 then return pr.code, pr.why end
   for _, st in pairs((party[name] or {}).chains or {}) do
     if st.cur == id then return st.code end
   end
-  if logs[name] or party[name] then return nil, "asking..." end
+  local waymark = logs[name] or party[name]
+  local onIt = unitOnQuest(unitOf(name), id)
+  if onIt then return "l", waymark and nil or "(no Waymark: progress unknown)" end
+  if waymark then return nil, "asking..." end
+  if onIt == false then return "o", "(no Waymark: /wm share asks the game if they can take it)" end
   return "?", nil
 end
 
-local VIEW_TEXT = { l = "on it", r = "ready to turn in", a = "can take it", w = "not yet", x = "can't take it", d = "done", ["?"] = "no Waymark" }
+-- The game's answers to a quest share, as patterns ("%s has completed that quest." -> "^(.+) has completed that quest%.$")
+local PUSH = {
+  { "ERR_QUEST_PUSH_ALREADY_DONE_S", "%s has completed that quest.", "d", "has done it (the game says)" },
+  { "ERR_QUEST_PUSH_ONQUEST_S", "%s is already on that quest.", "l", "(no Waymark: progress unknown)" },
+  { "ERR_QUEST_PUSH_INVALID_S", "%s is not eligible for that quest.", "x", "level, class, race or an earlier quest (the game says)" },
+  { "ERR_QUEST_PUSH_ACCEPTED_S", "%s has accepted your quest.", "l", "accepted your share" },
+  { "ERR_QUEST_PUSH_DECLINED_S", "%s has declined your quest.", "a", "declined your share" },
+  { "ERR_QUEST_PUSH_LOG_FULL_S", "%s's quest log is full.", "a", "quest log is full" },
+  { "ERR_QUEST_PUSH_TOO_FAR_S", "%s is too far away to receive your quest.", nil, "too far away to share" },
+  { "ERR_QUEST_PUSH_BUSY_S", "%s is busy.", nil, "busy, share again" },
+}
+local function toPattern(fmt)
+  fmt = fmt:gsub("%%%d%$s", "%%s")                      -- "%1$s" -> "%s"
+  fmt = fmt:gsub("([%^%$%(%)%.%[%]%*%+%-%?])", "%%%1")  -- escape pattern characters
+  fmt = fmt:gsub("%%s", "(.+)")
+  return "^" .. fmt .. "$"
+end
+
+ns.on("CHAT_MSG_SYSTEM", function(msg)
+  msg = safe(msg)
+  if type(msg) ~= "string" or not pushQuest or time() - (pushAt or 0) > 30 then return end
+  for _, e in ipairs(PUSH) do
+    local fmt = type(_G[e[1]]) == "string" and _G[e[1]] or e[2]
+    local who = msg:match(toPattern(fmt))
+    if who then
+      who = ns.shortName(who) or who
+      pushed[who] = pushed[who] or {}
+      local old = pushed[who][pushQuest]
+      pushed[who][pushQuest] = { code = e[3] or (old and old.code) or "o", why = e[4], t = time() }
+      if ns.refreshChainPanel then ns.refreshChainPanel() end
+      return
+    end
+  end
+end)
+
+-- Share a quest from your log with your party (the game's own Share button).
+local function logIndex(id)
+  if type(GetQuestLogIndexByID) == "function" then return call(GetQuestLogIndexByID, id) end
+  if C_QuestLog and C_QuestLog.GetLogIndexForQuestID then return call(C_QuestLog.GetLogIndexForQuestID, id) end
+end
+
+function ns.shareQuest(id)
+  id = tonumber(id)
+  local inLog = false
+  for _, q in ipairs((ns.char() or {}).quests or {}) do if q.id == id then inLog = true end end
+  if not id or not inLog then return false, "it isn't in your quest log" end
+  if not inGroup() then return false, "you're not in a group" end
+  if type(QuestLogPushQuest) ~= "function" then return false, "this game version has no quest sharing" end
+  if C_QuestLog and C_QuestLog.SetSelectedQuest then call(C_QuestLog.SetSelectedQuest, id)
+  else
+    local idx = logIndex(id)
+    if idx and idx > 0 then call(SelectQuestLogEntry, idx) end
+  end
+  pushQuest, pushAt = id, time()
+  call(QuestLogPushQuest)
+  return true
+end
+
+local VIEW_TEXT = { l = "on it", r = "ready to turn in", a = "can take it", w = "not yet", x = "can't take it", d = "done",
+                    o = "not on it", ["?"] = "no Waymark" }
 
 -- The quest view's lines: { text, questID }
 function ns.questViewLines(id)
@@ -437,6 +531,7 @@ function ns.questViewLines(id)
   end
   return out
 end
+ns.CHAIN_VIEW_TEXT = VIEW_TEXT
 
 function ns.chainViewQuest(id)
   focus = tonumber(id) or focus
@@ -462,6 +557,15 @@ table.insert(ns.pinProviders, function()
     end
   end
   return list
+end)
+
+ns.command("share", "share a quest from your log with the party and see who can take it: /waymark share [NAME]", function(rest)
+  local id = (rest and rest ~= "") and ns.findQuest(rest) or focus
+  local ok, why = ns.shareQuest(id)
+  if not ok then say("can't share " .. (id and ns.questTitle(id) or "that") .. ": " .. tostring(why) .. ".") return end
+  focus = id
+  say("sharing " .. ns.questTitle(id) .. ". The game's answers (done it, on it, not eligible) show in the Quest chains panel.")
+  ns.after(3, ns.refreshChainPanel)
 end)
 
 ns.command("quest", "one quest, every party member: /waymark quest NAME (or the selected quest)", function(rest)

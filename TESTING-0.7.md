@@ -30,5 +30,7 @@ Install only when the game is closed: copy `addon/WaymarkTowardsForever` over th
 15. - [ ] In a group with Waymark friends, select a quest in your log: the panel's top shows each
         friend on it (3/8, ready, done, can take it, not yet and why) and where they are. Open the
         world map: friends on that quest have a group icon pin. `/wm quest NAME` does the same.
-16. - [ ] Memory: `/run UpdateAddOnMemoryUsage() print(GetAddOnMemoryUsage("WaymarkTowardsForever"))`
+16. - [ ] With a friend WITHOUT Waymark: select a quest you both have. The panel says "on it (no
+        Waymark: progress unknown)". `/wm share` on a quest they did: "done (the game says)".
+17. - [ ] Memory: `/run UpdateAddOnMemoryUsage() print(GetAddOnMemoryUsage("WaymarkTowardsForever"))`
         stays under about 6000 (KB).

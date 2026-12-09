@@ -1046,6 +1046,35 @@ do
   ok("Party on one quest")
 end
 
+-- ---------------------------------------------------------------- 21. Party members without Waymark (0.7)
+do
+  local function strip(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+  local function view(id) local t = {}; for _, l in ipairs(ns.questViewLines(id)) do t[#t + 1] = strip(l[1]) end; return table.concat(t, " // ") end
+  wm("share 102"); check(said("can't share .*: you're not in a group"), "share needs a group")
+  units.party1 = { name = "Cara", level = 15, guid = "Player-1-CARA" }
+  fire("GROUP_ROSTER_UPDATE"); advance(3); runTimers()
+  C_QuestLog.IsUnitOnQuest = function(unit, id) return unit == "party1" and id == 15 end
+  check(view(15):find("Cara: on it %(no Waymark: progress unknown%)"), "game says Cara has it: " .. view(15))
+  check(view(102):find("Cara: not on it %(no Waymark: /wm share"), "game says Cara doesn't: " .. view(102))
+  check(view(7):find("Cara: no Waymark"), "a quest not in your log: unknown")
+  function GetQuestLogIndexByID(id) for i, q in ipairs(questLog) do if q.questID == id then return i end end return 0 end
+  PUSHED = 0; function QuestLogPushQuest() PUSHED = PUSHED + 1 end
+  wm("share 102")
+  check(PUSHED == 1 and said("sharing Red Leather Bandanas"), "/waymark share uses the game's Share")
+  fire("CHAT_MSG_SYSTEM", "Cara has completed that quest.")
+  check(view(102):find("Cara: done has done it %(the game says%)"), "the game's answer: done: " .. view(102))
+  ERR_QUEST_PUSH_INVALID_S = "%s is not eligible for that quest."
+  wm("share Investigate Echo Ridge")
+  fire("CHAT_MSG_SYSTEM", "Cara is not eligible for that quest.")
+  check(view(15):find("Cara: can't take it level, class, race"), "the game's answer: not eligible: " .. view(15))
+  wm("share Kobold Camp Cleanup"); check(said("it isn't in your quest log"), "only quests in your log")
+  advance(60); fire("CHAT_MSG_SYSTEM", "Cara has accepted your quest.")
+  check(not view(15):find("accepted"), "old shares are not matched to late messages")
+  C_QuestLog.IsUnitOnQuest = nil
+  units.party1 = nil; fire("GROUP_ROSTER_UPDATE"); advance(3); runTimers()
+  ok("Party members without Waymark")
+end
+
 CHECKS = "all checks passed (" .. #passed .. " groups): " .. table.concat(passed, "; ")
 
 -- Serialize like WoW writes SavedVariables.

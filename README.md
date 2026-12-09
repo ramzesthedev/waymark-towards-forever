@@ -4,7 +4,7 @@ An unofficial, free and open source (MIT) companion for the MMORPG World of Warc
 a game add-on, a Windows app, an Android app and an online server.
 Not affiliated with Blizzard Entertainment.
 
-**Latest:** game add-on 0.7.0 with Quest chains, Waymark for PC 0.8.0 (not released yet); released: add-on 0.6.0, Waymark for PC 0.7.0, Android 0.4.0, server 0.3.0 (9 December 2026).
+**Latest:** game add-on 0.7.0 (Quest chains and party quest sync), Waymark for PC 0.8.0, Android 0.4.0, server 0.3.0 (9 December 2026).
 
 > **Honest status.** Everything below passes automated tests against a fake game API, but has
 > **not yet been tested in the live game**. The phone works only on your **home Wi-Fi** (phone and
