@@ -27,5 +27,8 @@ Install only when the game is closed: copy `addon/WaymarkTowardsForever` over th
 13. - [ ] One of you takes a quest from an NPC new in Forever: the other's `/wm chain` on that quest
         says "seen by" the first player.
 14. - [ ] Enter combat: the panel hides, and comes back after. Leave the group: the friend's lines go.
-15. - [ ] Memory: `/run UpdateAddOnMemoryUsage() print(GetAddOnMemoryUsage("WaymarkTowardsForever"))`
+15. - [ ] In a group with Waymark friends, select a quest in your log: the panel's top shows each
+        friend on it (3/8, ready, done, can take it, not yet and why) and where they are. Open the
+        world map: friends on that quest have a group icon pin. `/wm quest NAME` does the same.
+16. - [ ] Memory: `/run UpdateAddOnMemoryUsage() print(GetAddOnMemoryUsage("WaymarkTowardsForever"))`
         stays under about 6000 (KB).

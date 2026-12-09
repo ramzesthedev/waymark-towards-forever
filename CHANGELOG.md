@@ -4,6 +4,12 @@ Not yet tested in the live game. The phone works on home Wi-Fi only until the Wa
 
 ## Not released yet: add-on 0.7.0, Waymark for PC 0.8.0
 
+- **Party on one quest.** Select a quest in your quest log (or `/wm quest NAME`): the panel's top
+  shows you and every party member on that quest: on it with objective counts (3/8), ready to
+  turn in, done, can take it, not yet (and why), or can't take it, plus where each member is
+  (zone and coordinates). Members on the quest get a pin on your world map. Their Waymark sends
+  objective counts for their quest log and answers questions about quests they don't have; all on
+  the party add-on channel, never in chat. Option "Party on one quest" in `/wm`.
 - **Quest chains panel and party sharing.**
   - A small panel that stays on screen (drag it, "-" folds it, `/wm panel` hides it; it hides in
     combat). Click a quest in your quest log and the panel shows its chain; click a line for the

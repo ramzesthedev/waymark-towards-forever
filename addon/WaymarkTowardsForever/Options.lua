@@ -36,6 +36,8 @@ local ROWS = {
     text = "A small panel with your chains. Click a quest in your quest log to see its chain; click a line for every step." },
   { key = "chainParty", kind = "toggle", parent = "chains", title = "Share with your party",
     text = "Your party's Waymark sees your step in each chain, and you see theirs. Quest givers new in Forever are shared too." },
+  { key = "chainQuestView", kind = "toggle", parent = "chains", title = "Party on one quest",
+    text = "The quest you select: each party member's progress (objectives, done, can take it), where they are, and map pins." },
   { key = "chainTooltip", kind = "toggle", parent = "chains", title = "Quest givers' tooltips",
     text = "Which quests an NPC gives you now or later, and what you can turn in there." },
   { key = "chainPins", kind = "toggle", parent = "chains", title = "Next step on the map",

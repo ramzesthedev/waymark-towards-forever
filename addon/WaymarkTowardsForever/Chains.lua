@@ -584,7 +584,8 @@ end
 
 -- One chain's state for you: current step, a one-letter status, steps done, total.
 -- l = in log, r = ready to turn in, a = can take it, w = not yet, x = not for you, d = chain done
-local CODE = { log = "l", ready = "r", available = "a", locked = "w", notforyou = "x", unknown = "w" }
+local CODE = { log = "l", ready = "r", available = "a", locked = "w", notforyou = "x", unknown = "w", done = "d" }
+function ns.statusCode(st) return CODE[st] or "w" end
 function ns.chainState(rootOrStep, who)
   who = who or me()
   local ch = ns.chainOf(rootOrStep, who)

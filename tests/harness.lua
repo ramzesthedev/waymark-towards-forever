@@ -998,6 +998,54 @@ do
   ok("Quest chains panel and party")
 end
 
+-- ---------------------------------------------------------------- 20. Party on one quest (0.7)
+do
+  local function strip(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+  local function view(id) local t = {}; for _, l in ipairs(ns.questViewLines(id)) do t[#t + 1] = strip(l[1]) end; return table.concat(t, "\n") end
+  C_Map.GetMapInfo = function(id) if id == 1436 then return { name = "Westfall" } end end
+  units.party1 = { name = "Ana", level = 15, guid = "Player-1-ANA" }
+  units.party2 = { name = "Bela", level = 14, guid = "Player-1-BELA" }
+  fire("GROUP_ROSTER_UPDATE"); advance(2); runTimers(); advance(3); runTimers()
+  ns.chainViewQuest(15)
+  local qq, qo = lastSent("QQ"), lastSent("QO")
+  check(qq and qq.kind == "PARTY" and qq.text == "1|QQ|15", "asks the party about the quest")
+  check(qo and qo.kind == "PARTY" and qo.text:find("^1|QO|15:%d+/15:0"), "your log shared, viewed quest first: " .. tostring(qo and qo.text))
+  addonMsg("Ana", "1|QO|15:3/8:0;101:20/20:1", "PARTY")
+  addonMsg("Bela", "1|QA|15|w|first finish 'Kobold Camp Cleanup'", "WHISPER")
+  local v = view(15)
+  check(v:find("Quest: Investigate Echo Ridge") and v:find("You: on it"), "your line: " .. v)
+  check(v:find("Ana: on it 3/8 %- Westfall 30%.0, 86%.0"), "Ana progress and position: " .. v:gsub(string.char(10), " // "))
+  check(v:find("Bela: not yet first finish 'Kobold Camp Cleanup'"), "Bela's answer: " .. v)
+  local pl = {}; for _, l in ipairs(ns.chainPanelLines()) do pl[#pl + 1] = strip(l[1]) end
+  check(pl[1] == "Quest: Investigate Echo Ridge", "quest view on top of the panel")
+  local anaPin, belaPin
+  for _, prov in ipairs(ns.pinProviders) do
+    for _, p in ipairs(prov() or {}) do
+      if p.id == "partyAna" then anaPin = p end
+      if p.id == "partyBela" then belaPin = p end
+    end
+  end
+  check(anaPin and anaPin.mapID == 1436 and anaPin.label == "Ana: Investigate Echo Ridge" and anaPin.lines[1]:find("3/8"), "map pin where Ana is")
+  check(not belaPin, "no pin for someone not on it")
+  addonMsg("Ana", "1|QO|15:8/8:1", "PARTY")
+  check(view(15):find("Ana: ready to turn in 8/8"), "Ana ready")
+  -- they ask you
+  addonMsg("Ana", "1|QQ|7", "PARTY")
+  local qa = lastSent("QA")
+  check(qa and qa.kind == "WHISPER" and qa.target == "Ana" and qa.text:find("^1|QA|7|d|"), "you answer: done")
+  addonMsg("Ana", "1|QQ|3100", "PARTY")
+  check(lastSent("QA").text:find("^1|QA|3100|x|Warrior only"), "you answer: not for you, and why")
+  -- by command
+  advance(1); wm("quest Kobold Camp Cleanup")
+  check(said("Quest: Kobold Camp Cleanup") and lastSent("QQ").text == "1|QQ|7", "/waymark quest NAME")
+  wm("options chainQuestView off")
+  check(#ns.questViewLines(15) == 0, "option off: no quest view")
+  wm("options chainQuestView on")
+  units.party1, units.party2 = nil, nil; fire("GROUP_ROSTER_UPDATE"); advance(3); runTimers()
+  check(not view(15):find("Ana"), "left the group: gone")
+  ok("Party on one quest")
+end
+
 CHECKS = "all checks passed (" .. #passed .. " groups): " .. table.concat(passed, "; ")
 
 -- Serialize like WoW writes SavedVariables.
