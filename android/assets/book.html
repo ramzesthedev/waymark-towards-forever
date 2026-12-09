@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B1020">
+<title>Poetry book · Waymark</title><link rel="stylesheet" href="app.css"></head>
+<body><div class="wrap">
+<header>
+  <button class="icon" id="backBtn" aria-label="Back">&#8249;</button>
+  <div class="brand">Waymark <b>towards Forever</b></div>
+  <button class="icon" id="menuBtn" aria-label="Menu">&#8942;</button>
+</header>
+<div class="scrim" id="scrim"></div>
+<nav class="menu" id="menu">
+  <button onclick="go('pc')">My PC at home (Wi-Fi)</button>
+  <button onclick="go('online')">Waymark online (anywhere)</button>
+  <button onclick="go('plan')">Plan and alerts</button>
+  <button onclick="go('discord')">Join our Discord</button>
+</nav>
+<h1>Verses of Azeroth</h1>
+<p class="muted small" id="count"></p>
+<div id="book"></div>
+<div class="card small" id="credit" hidden></div>
+<footer>Unofficial companion for World of Warcraft: Forever.<br>Not affiliated with Blizzard Entertainment.</footer>
+</div>
+<script src="app.js"></script>
+<script>
+var B = offlineBundle(), bk = (B && B.book) || null;
+var KIND = {place: "Found on a first visit", campfire: "Heard at a campfire", riddle: "Riddle solved"};
+if (!bk) {
+  $("book").innerHTML = '<div class="card"><h2>Nothing saved on this phone yet</h2><p class="small">Open Waymark on your PC once over home Wi-Fi; the phone then keeps the verses your characters have found.</p><button class="btn" onclick="App.usePc()">Open my PC</button></div>';
+} else {
+  $("count").textContent = bk.found.length + " of " + bk.total + " verses found" + (bk.author ? ". Poems by " + bk.author : "") + ". They open in the game when you discover a place, sit at a campfire, or walk to a riddle's hidden spot.";
+  $("book").innerHTML = bk.found.length ? bk.found.map(function (v) {
+    var f = v.found || {};
+    return '<div class="card"><h2>' + esc(v.title || "") + '</h2><div class="verse">' + esc(v.text || "") + "</div>" +
+      (v.kind === "riddle" && v.reveal ? '<p class="small" style="color:var(--amber)">' + esc(v.reveal) + "</p>" : "") +
+      '<p class="small muted">' + esc(KIND[v.kind] || "") + (f.zone || v.zone ? " · " + esc(f.zone || v.zone) : "") + (f.char ? " · " + esc(f.char) : "") + (f.t ? " · " + esc(ago(f.t)) : "") + "</p></div>";
+  }).join("") : '<div class="card empty">No verses found yet. Explore, rest by a campfire, or try a riddle.</div>';
+  if (bk.credit) {
+    $("credit").hidden = false;
+    var safe = /^https:\/\//.test(bk.creditUrl || "");
+    $("credit").innerHTML = esc(bk.credit) + (safe ? ' <a href="#" id="creditLink" style="color:var(--amber)">Open</a>' : "");
+    if (safe) $("creditLink").onclick = function (e) { e.preventDefault(); App.openOutside(bk.creditUrl); };
+  }
+}
+</script>
+</body></html>

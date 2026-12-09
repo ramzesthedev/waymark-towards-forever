@@ -1,0 +1,158 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B1020">
+<title>Plan and alerts · Waymark</title><link rel="stylesheet" href="app.css"></head>
+<body><div class="wrap">
+<header>
+  <button class="icon" id="backBtn" aria-label="Back">&#8249;</button>
+  <div class="brand">Waymark <b>towards Forever</b></div>
+  <button class="icon" id="menuBtn" aria-label="Menu">&#8942;</button>
+</header>
+<div class="scrim" id="scrim"></div>
+<nav class="menu" id="menu">
+  <button onclick="go('pc')">My PC at home (Wi-Fi)</button>
+  <button onclick="go('online')">Waymark online (anywhere)</button>
+  <button onclick="go('book')">Poetry book</button>
+  <button onclick="go('how')">How it works</button>
+  <button onclick="go('discord')">Join our Discord</button>
+</nav>
+
+<h1>Plan and alerts</h1>
+<p class="muted small" id="from"></p>
+
+<div id="none" class="card" hidden>
+  <h2>Nothing saved on this phone yet</h2>
+  <p class="small">Open Waymark on your PC once over home Wi-Fi. The phone then keeps your plan, poetry book and away alerts, and they work anywhere, even without internet.</p>
+  <button class="btn" onclick="App.usePc()">Open my PC</button>
+</div>
+
+<div id="main" hidden>
+  <div class="card">
+    <h2>Away alerts</h2>
+    <p class="small muted">Worked out by your PC from the last save of the game. They show as phone notifications at their time, even with Waymark closed.</p>
+    <div class="err" id="notifOff" hidden>Notifications are off for Waymark, so these alerts can't show.
+      <button class="ghost" onclick="App.askNotifications()">Turn on notifications</button></div>
+    <div id="alerts"></div>
+  </div>
+
+  <div class="card">
+    <h2>Tonight's plan</h2>
+    <p class="small muted">It loads into the game the next time you log in after the phone has reached your PC. Ticks come from the game.</p>
+    <div class="tabs" id="who"></div>
+    <div id="lists"></div>
+  </div>
+
+  <div class="card">
+    <h2>Add to the plan</h2>
+    <div class="tabs" id="kinds">
+      <button class="tab on" data-k="notes">Note</button><button class="tab" data-k="quests">Quest</button>
+      <button class="tab" data-k="shopping">Shopping</button><button class="tab" data-k="pins">Map pin</button>
+    </div>
+    <div class="err" id="formErr" hidden></div>
+    <div data-f="notes"><textarea id="noteText" maxlength="200" placeholder="Bring Ana the Linen Cloth"></textarea></div>
+    <div data-f="quests" hidden><input id="questTitle" maxlength="80" placeholder="Quest name, e.g. The Defias Brotherhood">
+      <div class="row" style="margin-top:8px"><input id="questID" inputmode="numeric" placeholder="Quest ID (optional)"><input id="questNote" maxlength="120" placeholder="Note (optional)"></div></div>
+    <div data-f="shopping" hidden><div class="row"><input id="shopName" maxlength="60" placeholder="Item name as in game, e.g. Linen Cloth" style="flex:3"><input id="shopCount" inputmode="numeric" value="1" style="flex:1"></div></div>
+    <div data-f="pins" hidden><input id="pinLabel" maxlength="60" placeholder="Meet Ana here">
+      <select id="pinZone" style="margin-top:8px"></select>
+      <div class="row" style="margin-top:8px"><input id="pinX" inputmode="decimal" placeholder="X, e.g. 42.1"><input id="pinY" inputmode="decimal" placeholder="Y, e.g. 65.8"></div>
+      <p class="small muted">Optional time for a reminder in game and on the phone:</p><input id="pinAt" type="datetime-local"></div>
+    <button class="btn" onclick="add()">Add for <span id="forWho"></span></button>
+  </div>
+</div>
+
+<footer>Unofficial companion for World of Warcraft: Forever.<br>Not affiliated with Blizzard Entertainment.</footer>
+</div>
+<script src="app.js"></script>
+<script>
+var SECTIONS = {quests: "Quests", shopping: "Shopping", pins: "Map pins", notes: "Notes"};
+var B = offlineBundle(), who = "*", kind = "notes";
+function ops() { try { return JSON.parse(App.pendingPlan()) || []; } catch (e) { return []; } }
+function newId(section) {
+  var a = new Uint8Array(6); crypto.getRandomValues(a);
+  return section[0] + "p" + Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+}
+function choices() {
+  var c = (B && B.choices) || [];
+  if (!c.some(function (x) { return x[0] === "*"; })) c.push(["*", "All characters"]);
+  return c;
+}
+/** The PC's plan with the changes made on this phone since (not sent yet). */
+function view(key) {
+  var src = ((B && B.plan && B.plan.chars) || {})[key] || {}, out = {}, pending = ops();
+  Object.keys(SECTIONS).forEach(function (s) { out[s] = (src[s] || []).map(function (e) { return Object.assign({}, e); }); });
+  pending.forEach(function (o) {
+    if (o.char !== key || !out[o.section]) return;
+    if (o.op === "add") out[o.section].push(Object.assign({waiting: true}, o.item));
+    if (o.op === "remove") out[o.section] = out[o.section].filter(function (e) { return e.id !== o.id; });
+  });
+  return out;
+}
+function line(s, e) {
+  if (s === "quests") return esc(e.title) + (e.questID ? ' <span class="muted small">#' + esc(e.questID) + "</span>" : "") + (e.note ? '<div class="small muted">' + esc(e.note) + "</div>" : "");
+  if (s === "shopping") return esc(e.count || 1) + " × " + esc(e.name);
+  if (s === "pins") return esc(e.label) + '<div class="small muted">' + esc(e.zone || "map " + e.mapID) + " " + (e.x * 100).toFixed(1) + ", " + (e.y * 100).toFixed(1) + (e.at ? " · " + esc(when(e.at)) : "") + "</div>";
+  return esc(e.text);
+}
+function render() {
+  $("who").innerHTML = choices().map(function (c) {
+    return '<button class="tab' + (c[0] === who ? " on" : "") + '" data-w="' + esc(c[0]) + '">' + esc(c[0] === "*" ? "All" : c[1].split(" (")[0]) + "</button>";
+  }).join("");
+  $("forWho").textContent = who === "*" ? "all characters" : (choices().filter(function (c) { return c[0] === who; })[0] || [0, who])[1].split(" (")[0];
+  var v = view(who), done = (B && B.done) || {}, html = "", any = false;
+  Object.keys(SECTIONS).forEach(function (s) {
+    if (!v[s].length) return; any = true;
+    html += '<p class="small muted" style="margin:12px 0 0">' + SECTIONS[s] + "</p>";
+    v[s].forEach(function (e) {
+      html += '<div class="item"><div class="t">' + line(s, e) +
+        (done[e.id] ? '<span class="tag done">done</span>' : "") + (e.waiting ? '<span class="tag">waiting to send</span>' : "") +
+        '</div><button class="x" aria-label="Remove" data-s="' + s + '" data-id="' + esc(e.id) + '">&times;</button></div>';
+    });
+  });
+  $("lists").innerHTML = any ? html : '<div class="empty small">Nothing planned for ' + esc($("forWho").textContent) + " yet.</div>";
+  var al = []; try { al = JSON.parse(App.alerts()) || []; } catch (e) {}
+  al = al.filter(function (a) { return a.at * 1000 > Date.now(); }).sort(function (a, b) { return a.at - b.at; });
+  $("alerts").innerHTML = al.length ? al.slice(0, 12).map(function (a) {
+    return '<div class="item"><div class="t"><b>' + esc(a.title) + '</b><div class="small">' + esc(a.text) + '</div><div class="small muted">' + esc(when(a.at)) + "</div></div></div>";
+  }).join("") : '<div class="empty small">No alerts coming up in the next two weeks.</div>';
+  $("notifOff").hidden = !al.length || App.notificationsAllowed();
+}
+function showErr(t) { $("formErr").textContent = t; $("formErr").hidden = !t; }
+function num(id) { var n = parseFloat(($(id).value || "").replace(",", ".")); return isNaN(n) ? null : n; }
+function add() {
+  var item = {id: newId(kind)};
+  if (kind === "notes") { item.text = $("noteText").value.trim(); if (!item.text) return showErr("The note is empty."); }
+  if (kind === "quests") { item.title = $("questTitle").value.trim(); if (!item.title) return showErr("Give the quest a name.");
+    if (/^\d+$/.test($("questID").value.trim())) item.questID = +$("questID").value.trim(); if ($("questNote").value.trim()) item.note = $("questNote").value.trim(); }
+  if (kind === "shopping") { item.name = $("shopName").value.trim(); if (!item.name) return showErr("Type the item's name exactly as in game, e.g. Linen Cloth.");
+    item.count = Math.max(1, Math.min(1000, parseInt($("shopCount").value, 10) || 1)); }
+  if (kind === "pins") {
+    item.label = $("pinLabel").value.trim() || "Meet here"; item.zone = $("pinZone").value;
+    var x = num("pinX"), y = num("pinY");
+    if (x === null || y === null || x < 0 || y < 0 || x > 100 || y > 100) return showErr("Type the map position like 45.2 and 61.3 (as coordinate add-ons show it).");
+    item.x = +(x / 100).toFixed(4); item.y = +(y / 100).toFixed(4);
+    if ($("pinAt").value) item.at = Math.round(new Date($("pinAt").value).getTime() / 1000);
+  }
+  if (!App.addPlanOp(JSON.stringify({op: "add", char: who, section: kind, item: item}))) return showErr("The phone's list of changes is full. Open your PC once to send them.");
+  showErr(""); document.querySelectorAll("[data-f] input,[data-f] textarea").forEach(function (i) { if (i.id !== "shopCount") i.value = ""; });
+  render();
+}
+document.addEventListener("click", function (ev) {
+  var t = ev.target;
+  if (t.dataset.w !== undefined) { who = t.dataset.w; render(); }
+  if (t.dataset.k) { kind = t.dataset.k; document.querySelectorAll("#kinds .tab").forEach(function (b) { b.classList.toggle("on", b === t); });
+    document.querySelectorAll("[data-f]").forEach(function (f) { f.hidden = f.dataset.f !== kind; }); showErr(""); }
+  if (t.dataset.id) {
+    App.addPlanOp(JSON.stringify({op: "remove", char: who, section: t.dataset.s, id: t.dataset.id}));
+    render();
+  }
+});
+if (!B) $("none").hidden = false;
+else {
+  $("main").hidden = false;
+  $("from").textContent = "From your PC, " + ago(B.generatedAt) + ". Changes made here go to the PC the next time the phone reaches it.";
+  $("pinZone").innerHTML = (B.zones || []).map(function (z) { return "<option>" + esc(z) + "</option>"; }).join("");
+  render();
+}
+</script>
+</body></html>

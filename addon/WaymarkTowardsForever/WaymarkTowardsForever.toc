@@ -1,0 +1,28 @@
+## Interface: 16001, 120105
+## Title: Waymark towards Forever
+## Notes: Login Brief, XP Guard, Mail Clock, Trade Shield, phone plan, Verses of Azeroth, People Book, Chronicle, Quest partners, Leveling with friends, Crowd map, Market and Ranked duels, linked to the Waymark towards Forever app. Free and open source.
+## Author: Waymark towards Forever
+## Version: 0.6.0
+## SavedVariables: WaymarkDB
+## X-License: MIT
+## X-Website: https://waymark.example (placeholder)
+
+Inbox.lua
+VersesData.lua
+Core.lua
+Comm.lua
+UI.lua
+Mail.lua
+Trade.lua
+XPGuard.lua
+Plan.lua
+Brief.lua
+Verses.lua
+People.lua
+Chronicle.lua
+Crowd.lua
+Partners.lua
+Crew.lua
+Market.lua
+Duels.lua
+Options.lua

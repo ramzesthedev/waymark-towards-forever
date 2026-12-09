@@ -1,0 +1,175 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B1020">
+<title>Waymark towards Forever</title><link rel="stylesheet" href="app.css"></head>
+<body><div class="wrap">
+<header>
+  <button class="icon" id="backBtn" aria-label="Back">&#8249;</button>
+  <div class="brand">Waymark <b>towards Forever</b></div>
+  <button class="icon" id="menuBtn" aria-label="Menu">&#8942;</button>
+</header>
+<div class="scrim" id="scrim"></div>
+<nav class="menu" id="menu">
+  <button onclick="go('online')">Waymark online (anywhere)</button>
+  <button onclick="go('pc')">My PC at home (Wi-Fi)</button>
+  <button onclick="go('connect')">Connect to a PC</button>
+  <button onclick="go('plan')">Plan and alerts (offline)</button>
+  <button onclick="go('book')">Poetry book (offline)</button>
+  <button onclick="go('how')">How it works</button>
+  <button onclick="go('discord')">Join our Discord</button>
+  <button onclick="go('about')">About Waymark</button>
+</nav>
+
+<section id="online">
+  <div class="hero"><img src="icon.png" alt=""><h1>How do you want to use Waymark?</h1>
+  <p class="muted small">Your characters, gear, gold, bags and quests from World of Warcraft: Forever, the MMORPG.</p></div>
+  <div class="err" id="err2" hidden></div>
+  <div class="card">
+    <h2>Anywhere: Wi-Fi or mobile data</h2>
+    <p class="small">Sign in with Battle.net. Link your PC once and it sends the game add-on's data every time you log out of the game.</p>
+    <div id="serverBox" hidden>
+      <p class="small muted">Waymark online address (from the Waymark Discord):</p>
+      <input id="server" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://api.example.com">
+    </div>
+    <button class="btn" onclick="online()">Use Waymark online</button>
+  </div>
+  <div class="card">
+    <h2>At home only: my PC over Wi-Fi</h2>
+    <p class="small">No account. The phone opens Waymark on your PC directly, so both must be on the same Wi-Fi.</p>
+    <button class="ghost" onclick="location.hash='connect'">Connect to my PC</button>
+  </div>
+</section>
+
+<section id="connect" hidden>
+  <div class="hero"><img src="icon.png" alt=""><h1>Connect to your PC</h1>
+  <p class="muted small">Waymark on your phone shows what Waymark on your PC sees: your characters, gear, gold, bags and quests.</p></div>
+
+  <div class="card" id="savedCard" hidden>
+    <div class="ok"><span class="dot"></span>Linked to your PC</div>
+    <p class="small muted">Address: <code id="savedAddr"></code></p>
+    <button class="btn" onclick="App.retry()">Open Waymark</button>
+    <button class="ghost" onclick="forget()">Forget this PC</button>
+  </div>
+
+  <div class="err" id="err" hidden></div>
+
+  <div class="card">
+    <h2>On your PC</h2>
+    <ol class="small">
+      <li>Start <b>Waymark.exe</b>.</li>
+      <li>Right-click the Waymark pin next to the clock and turn on <b>Phone mode</b>.</li>
+      <li>A page with a QR code opens. Keep your phone on the <b>same Wi-Fi</b> as the PC.</li>
+    </ol>
+    <button class="btn" onclick="startScan()">Scan the QR code</button>
+  </div>
+
+  <div class="card">
+    <h2>Or type the address</h2>
+    <p class="small muted">It is under the QR code on your PC and starts with <code>http://</code></p>
+    <form onsubmit="typed(event)"><input id="addr" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="http://192.168.1.20:8765/?k=...">
+    <button class="ghost" type="submit">Connect</button></form>
+  </div>
+</section>
+
+<section id="how" hidden>
+  <h1>How it works</h1>
+  <div class="card small">
+    <p><b>1. The game addon</b> records your own character in World of Warcraft: Forever, the MMORPG: gold, bags, location and quests.</p>
+    <p><b>2. Waymark on your PC</b> reads that, adds what Battle.net shares (level, gear, talents, professions) and keeps it on your PC.</p>
+    <p><b>3. This app</b> opens your PC's Waymark over your home Wi-Fi. Nothing goes through the internet.</p>
+  </div>
+  <div class="card small">
+    <h2>When it updates</h2>
+    <p>The game saves addon data when you log out, reload the UI or type <code>/waymark sync</code>. Battle.net data can take from a few minutes to about 40 minutes after you log out.</p>
+  </div>
+  <div class="card small">
+    <h2>Away from home?</h2>
+    <p>Choose <b>Waymark online</b> in the menu. You sign in with Battle.net and link your PC once; then the app works on mobile data too. Home Wi-Fi mode stays available as a fallback.</p>
+  </div>
+  <button class="ghost" onclick="location.hash='connect'">Back to Connect</button>
+</section>
+
+<section id="about" hidden>
+  <h1>About Waymark</h1>
+  <div class="card small">
+    <p>Waymark towards Forever is a free, open-source companion for World of Warcraft: Forever, the MMORPG. Android app <span data-version></span>.</p>
+    <p>Unofficial. Not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and Battle.net are trademarks of Blizzard Entertainment, Inc.</p>
+    <p>Your Battle.net keys and sign-in stay on your PC. This app saves only your PC's address on this phone. "Forget this PC" removes it.</p>
+    <p>QR scanning uses jsQR (Apache 2.0 licence).</p>
+  </div>
+  <button class="btn" onclick="go('discord')">Join our Discord</button>
+  <button class="ghost" onclick="location.hash='connect'">Back to Connect</button>
+</section>
+
+<footer>Unofficial companion for World of Warcraft: Forever.<br>Not affiliated with Blizzard Entertainment.</footer>
+</div>
+
+<div class="scan" id="scan">
+  <video id="video" playsinline muted></video><div class="frame"></div>
+  <div class="bar"><p>Point the camera at the QR code on your PC screen.</p>
+  <button class="ghost" style="background:rgba(11,16,32,.7)" onclick="stopScan()">Cancel</button></div>
+</div>
+<canvas id="cv" hidden></canvas>
+
+<script src="app.js"></script>
+<script src="jsQR.min.js"></script>
+<script>
+function show() {
+  var id = (location.hash || "#online").slice(1);
+  if (!$(id)) id = "online";
+  ["online", "connect", "how", "about"].forEach(function (s) { $(s).hidden = s !== id; });
+  $("serverBox").hidden = !!App.server();
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", show);
+function refreshSaved() {
+  var s = App.saved();
+  $("savedCard").hidden = !s;
+  if (s) $("savedAddr").textContent = hostOf(s);
+}
+function err(msg) { $("err").hidden = !msg; $("err").textContent = msg || ""; }
+function connect(u) {
+  var e = App.connect(u);
+  if (e) err(e); else { err(""); refreshSaved(); }
+}
+function online() {
+  var e = App.useOnline($("server").value);
+  $("err2").hidden = !e; $("err2").textContent = e || "";
+}
+function typed(ev) { ev.preventDefault(); connect($("addr").value); }
+function forget() { App.forget(); refreshSaved(); }
+
+var stream = null, timer = null;
+function startScan() {
+  err("");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return err("This phone can't open the camera here. Type the address instead.");
+  navigator.mediaDevices.getUserMedia({video: {facingMode: "environment"}, audio: false}).then(function (s) {
+    stream = s; var v = $("video"); v.srcObject = s; v.play(); $("scan").classList.add("open");
+    timer = setInterval(tick, 200);
+  }).catch(function () { err("Waymark needs the camera only to read the QR code. Allow it in Android settings, or type the address instead."); });
+}
+function stopScan() {
+  clearInterval(timer); timer = null;
+  if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+  stream = null; $("scan").classList.remove("open");
+}
+function tick() {
+  var v = $("video"); if (!v.videoWidth) return;
+  var c = $("cv"), w = Math.min(640, v.videoWidth), h = Math.round(v.videoHeight * w / v.videoWidth);
+  c.width = w; c.height = h; var x = c.getContext("2d", {willReadFrequently: true});
+  x.drawImage(v, 0, 0, w, h);
+  var code = jsQR(x.getImageData(0, 0, w, h).data, w, h, {inversionAttempts: "dontInvert"});
+  if (code && code.data) {
+    stopScan();
+    var m = /\/pair\/([A-Za-z0-9_-]+)$/.exec(code.data);   // the PC's "Link to Waymark online" QR code
+    if (m) location.href = "waymark://pair?id=" + m[1]; else connect(code.data);
+  }
+}
+
+(function () {
+  var q = new URLSearchParams(location.search);
+  if (q.get("error")) err(q.get("error"));
+  refreshSaved(); show();
+})();
+</script>
+</body></html>

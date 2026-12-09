@@ -1,0 +1,22 @@
+# On the server:  cp .env.example .env  (fill it in)  then  docker compose up -d
+services:
+  api:
+    build: ..
+    env_file: .env
+    environment:
+      WAYMARK_TRUST_PROXY: "1"
+    volumes:
+      - waymark-data:/data
+    restart: unless-stopped
+  caddy:                      # HTTPS with free Let's Encrypt certificates, renewed by itself
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    env_file: .env
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [api]
+    restart: unless-stopped
+volumes:
+  waymark-data:
+  caddy-data:

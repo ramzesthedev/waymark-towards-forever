@@ -1,0 +1,68 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B1020">
+<title>Can't reach your PC · Waymark</title><link rel="stylesheet" href="app.css"></head>
+<body><div class="wrap">
+<header>
+  <button class="icon" id="backBtn" aria-label="Back">&#8249;</button>
+  <div class="brand">Waymark <b>towards Forever</b></div>
+  <button class="icon" id="menuBtn" aria-label="Menu">&#8942;</button>
+</header>
+<div class="scrim" id="scrim"></div>
+<nav class="menu" id="menu">
+  <button onclick="go('online')">Waymark online (anywhere)</button>
+  <button onclick="go('pc')">My PC at home (Wi-Fi)</button>
+  <button onclick="go('connect')">Connect to a PC</button>
+  <button onclick="go('plan')">Plan and alerts (offline)</button>
+  <button onclick="go('book')">Poetry book (offline)</button>
+  <button onclick="go('how')">How it works</button>
+  <button onclick="go('discord')">Join our Discord</button>
+  <button onclick="go('about')">About Waymark</button>
+</nav>
+<div class="hero"><img src="icon.png" alt=""><h1 id="title">Can't reach your PC</h1>
+<p class="muted small">Tried <code id="addr"></code></p></div>
+<div id="onlineHelp" hidden>
+<div class="card small">
+  <h2>Check these</h2>
+  <ol>
+    <li>Your phone has internet: Wi-Fi or mobile data is on, and flight mode is off.</li>
+    <li>Mobile data is allowed for Waymark (Android Settings &gt; Apps &gt; Waymark &gt; Mobile data).</li>
+    <li>If it still fails, Waymark online may be down for a moment. The Waymark Discord says when.</li>
+  </ol>
+</div>
+<button class="btn" onclick="App.useOnline('')">Try again</button>
+<button class="ghost" id="tryPc" onclick="App.usePc()">At home? Open my PC over Wi-Fi</button>
+</div>
+<div id="pcHelp">
+<div class="card small">
+  <h2>Check these</h2>
+  <ol>
+    <li>Waymark is running on the PC (the pin icon next to the clock).</li>
+    <li><b>Phone mode</b> is on (right-click the pin).</li>
+    <li>Your phone is on the <b>same Wi-Fi</b> as the PC, not mobile data.</li>
+    <li>If Windows asked about the firewall, Waymark is allowed on <b>private networks</b>.</li>
+    <li>The PC's address can change after a restart of your router. If so, scan the QR code again.</li>
+  </ol>
+</div>
+<button class="btn" onclick="App.retry()">Try again</button>
+<button class="ghost" onclick="location.href='start.html#connect'">Scan the QR code again</button>
+<button class="ghost" id="tryOnline" onclick="App.useOnline('')" hidden>Away from home? Use Waymark online</button>
+</div>
+<div class="card" id="awayCard" hidden>
+  <h2>While you're away</h2>
+  <p class="small">Your plan, alerts and poetry book from the last time the phone reached your PC (<span id="awayAgo"></span>). You can add to the plan here; it goes to the PC the next time you're home.</p>
+  <button class="ghost" onclick="location.href='plan.html'">Plan and alerts</button>
+  <button class="ghost" onclick="location.href='book.html'">Poetry book</button>
+</div>
+<footer>Unofficial companion for World of Warcraft: Forever.<br>Not affiliated with Blizzard Entertainment.</footer>
+</div>
+<script src="app.js"></script>
+<script>
+var q = new URLSearchParams(location.search), isOnline = q.get("mode") === "online";
+$("addr").textContent = hostOf(q.get("u") || App.saved() || "?");
+$("onlineHelp").hidden = !isOnline; $("pcHelp").hidden = isOnline;
+if (isOnline) { $("title").textContent = "Can't reach Waymark online"; document.title = "Can't reach Waymark online · Waymark"; $("tryPc").hidden = !App.saved(); }
+else $("tryOnline").hidden = !App.server();
+var B = offlineBundle(); if (B) { $("awayCard").hidden = false; $("awayAgo").textContent = ago(B.generatedAt); }
+</script>
+</body></html>

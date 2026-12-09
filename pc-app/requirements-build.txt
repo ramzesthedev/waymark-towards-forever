@@ -1,0 +1,5 @@
+# Only for building Waymark.exe (build_exe.ps1). The app itself runs on plain Python.
+pyinstaller>=6.10
+pystray>=0.19
+pillow>=10
+segno>=1.6

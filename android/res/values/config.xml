@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by build_apk.sh from WAYMARK_SERVER (e.g. https://api.example.com). Empty = typed on the start screen. -->
+<resources>
+    <string name="server_url" translatable="false"></string>
+</resources>

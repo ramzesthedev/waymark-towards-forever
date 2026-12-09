@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B1020">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<title>Waymark towards Forever</title><link rel="stylesheet" href="app.css"></head>
+<body><div class="wrap">
+<header>
+  <button class="icon" id="backBtn" aria-label="Back">&#8249;</button>
+  <div class="brand">Waymark <b>towards Forever</b></div>
+  <button class="icon" id="menuBtn" aria-label="Menu">&#8942;</button>
+</header>
+<div class="scrim" id="scrim"></div>
+<nav class="menu" id="menu">
+  <button data-go="#/">My characters</button>
+  <button data-go="#/pcs">Link my PC</button>
+  <button data-go="#/account">My account</button>
+  <button data-go="home-pc" id="menuPc" hidden>Use my PC at home (Wi-Fi)</button>
+  <button data-go="discord">Join our Discord</button>
+  <button data-go="#/about">About Waymark</button>
+</nav>
+<main id="view" aria-live="polite"><div class="loading">Loading&hellip;</div></main>
+<footer>Unofficial companion for World of Warcraft: Forever, the MMORPG.<br>Not affiliated with Blizzard Entertainment.</footer>
+</div>
+<div class="scan" id="scan" hidden>
+  <video id="video" playsinline muted></video><div class="frame"></div>
+  <div class="scanbar"><p>Point the camera at the QR code on your PC screen.</p>
+  <button class="ghost" id="scanCancel">Cancel</button></div>
+</div>
+<canvas id="cv" hidden></canvas>
+<script src="jsQR.min.js"></script>
+<script src="app.js"></script>
+</body></html>
