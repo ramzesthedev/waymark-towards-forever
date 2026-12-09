@@ -2,6 +2,52 @@
 
 Not yet tested in the live game. The phone works on home Wi-Fi only until the Waymark server is online.
 
+## 9 December 2026: add-on 0.7.0, Waymark for PC 0.8.0
+
+- **Party members without Waymark.** The game itself tells Waymark whether a party member has a
+  quest that is in your log ("on it, progress unknown" or "not on it"). `/wm share` shares the quest
+  with the game's own Share and reads the game's answers: done it, already on it, not eligible,
+  accepted, declined, quest log full. What no add-on can know about them: objective counts, quests
+  that aren't in your log, and the quests they finished (unless a share tells you).
+- **Party on one quest.** Select a quest in your quest log (or `/wm quest NAME`): the panel's top
+  shows you and every party member on that quest: on it with objective counts (3/8), ready to
+  turn in, done, can take it, not yet (and why), or can't take it, plus where each member is
+  (zone and coordinates). Members on the quest get a pin on your world map. Their Waymark sends
+  objective counts for their quest log and answers questions about quests they don't have; all on
+  the party add-on channel, never in chat. Option "Party on one quest" in `/wm`.
+- **Quest chains panel and party sharing.**
+  - A small panel that stays on screen (drag it, "-" folds it, `/wm panel` hides it; it hides in
+    combat). Click a quest in your quest log and the panel shows its chain; click a line for the
+    full card. No typing needed.
+  - In a group, every Waymark player sees where each member is in each chain ("Ana: step 3/5
+    Investigate Echo Ridge - can take it"), with hints: who can get a quest shared from your log,
+    who is ahead. Sent over the party add-on channel only, never in chat. `/wm party` prints it.
+  - More exact: the quest log's own names and levels win over the Classic data, the current
+    step shows its live objectives, starts say "seen in Forever" or "seen by Ana", and quest
+    givers new or changed in Forever are shared with the party.
+  - The phone's plan page shows your party's place in each chain (from your last save).
+- **Quest chains** (add-on, on/off in `/wm` under Every day, with sub-switches).
+  - `/wm chain` (the quest selected in your log) or `/wm chain NAME or ID`: a card with the whole
+    chain, a `>>` on your step, done / in log / ready / can take now / not yet / not for you for
+    each step, and where the next step starts (NPC, zone, coordinates; or the item or object).
+  - The facts of a quest: level and minimum level, Alliance/Horde/race/class only, profession
+    needed, items to bring, the quest before it ("any one of"), quests that only send you there
+    (breadcrumbs), what it opens next, quests you can only do one of, holiday quests.
+  - `/wm prereq NAME`: only the "can I take it?" check. `/wm chains`: every chain you are on and
+    its next step. `/wm chains here`: quests you can take in this zone that still give you XP.
+  - Tooltips on quest givers: which quests they give you now or later, what you can turn in.
+  - World map pins (same pins as the phone plan): your chains' next steps, turn-ins of finished
+    chain quests, the quests on your phone plan (or the quest you need before them).
+  - A chat line when you take or finish a chain step. A Login Brief section. XP Guard marks grey
+    quests ("little XP") and `/wm xp` says how many quests in the zone still give you XP.
+  - Phone plan: each planned quest says whether you can take it yet and where it (or the quest it
+    needs first) starts. The PC plan page lists your chains with a "Plan it" button for the next step.
+  - Data: the game's own record of finished quests (`C_QuestLog.IsQuestFlaggedCompleted`), what
+    you saw yourself (who offered a quest and where, which quest an NPC offered right after a
+    turn-in: this is how Forever's new and changed quests get in), and 4,311 Classic quests built
+    by `tools/build_questdata.py` from pfQuest's MIT-licensed database (`LICENSE-QuestData.txt`).
+    No Questie code or data.
+
 ## 9 December 2026: add-on 0.6.0, Waymark for PC 0.7.0, server 0.3.0
 
 Seven features that other add-ons already have in some form, each taken further. Every one has an

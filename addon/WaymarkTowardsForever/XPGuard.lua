@@ -316,4 +316,10 @@ ns.command("xp", "XP Guard: which dungeons give XP to your whole group", functio
       t.level - GAP, t.name, t.level))
   end
   say("dungeon level ranges are community data and may change with hotfixes.")
+  if ns.questsHere and ns.setting("chains") then
+    local here = ns.questsHere((ns.currentMap()), nil, 50)
+    if #here > 0 then
+      say(string.format("quest XP is never cut by the group rule: %d quests to take in this zone still give you XP (/waymark chains here).", #here))
+    end
+  end
 end)

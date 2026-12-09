@@ -57,7 +57,7 @@ import waymark_safety as ws  # noqa: E402  (same folder; Safety Net backups)
 import waymark_social as wsoc  # noqa: E402  (same folder; 0.7 People Book, Chronicle, Crowd map, Market, crew, duels)
 import waymark_pages as wp  # noqa: E402  (same folder; 0.7 pages)
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 DEFAULT_PORT = 8765
 ANDROID_PACKAGE = "com.waymarkforever.app"
 ASSETS_ORIGIN = "https://appassets.androidplatform.net"   # the Android app's own screens
@@ -1313,6 +1313,52 @@ def _remove_btn(who, section, eid):
             '<button type="submit" aria-label="Remove" style="background:none;border:0;color:#A3AECB;font-size:18px;cursor:pointer">&#215;</button></form>')
 
 
+def chain_note(e, picked_up):
+    """Quest chains line under a planned quest: can you take it, where it starts, the step."""
+    if not e:
+        return ""
+    bits = []
+    if e.get("chain") and e.get("total"):
+        bits.append(f'step {e.get("step")} of {e.get("total")} in {e.get("chain")}')
+    if not picked_up:
+        if e.get("status") in ("locked", "notforyou") and e.get("why"):
+            bits.append("not yet: " + e["why"])
+            if (e.get("needs") or {}).get("start"):
+                bits.append(f'{e["needs"].get("title")} starts at {e["needs"]["start"]}')
+        elif e.get("status") == "available" and e.get("start"):
+            bits.append("starts at " + e["start"])
+    return (" · " + " · ".join(bits)) if bits else ""
+
+
+def render_chains_card(who, chains, planned):
+    """Your quest chains (from the add-on) with a button to put the next step on the plan."""
+    have = {str(q.get("questID")) for q in planned if q.get("questID")} | {(q.get("title") or "").lower() for q in planned}
+    rows = []
+    for e in chains:
+        if e.get("planned") or not e.get("chain"):
+            continue
+        nx = e.get("next") or {}
+        line = f'{esc(e.get("chain"))}: step {esc(e.get("step"))} of {esc(e.get("total"))} ({esc(e.get("title"))})'
+        sub = ""
+        add = ""
+        if nx.get("title"):
+            sub = f'next: {esc(nx["title"])}' + (f' · starts at {esc(nx["start"])}' if nx.get("start") else "") + \
+                  (f' · from level {esc(nx["min"])}' if nx.get("min") else "")
+            if str(nx.get("id")) not in have and nx["title"].lower() not in have:
+                add = (f'<form method="post" action="/plan/add" style="margin:0"><input type="hidden" name="c" value="{esc(who)}">'
+                       f'<input type="hidden" name="section" value="quests"><input type="hidden" name="title" value="{esc(nx["title"])}">'
+                       f'<input type="hidden" name="questID" value="{esc(nx.get("id"))}">'
+                       '<button class="ghost" type="submit" style="margin:0;padding:4px 10px">Plan it</button></form>')
+        for m in e.get("party") or []:
+            sub += f'<br>{esc(m.get("name"))}: step {esc(m.get("step"))}/{esc(m.get("total"))} {esc(m.get("quest"))} - {esc(m.get("status"))}'
+        rows.append(f'<div class="row small"><span>{line}<br><span class="muted">{sub}</span></span>{add}</div>')
+    if not rows:
+        return ""
+    return (f'<div class="card"><h2>Quest chains <small>{len(rows)}</small></h2>'
+            '<p class="small muted" style="margin-top:0">From your quest log at your last save. "Plan it" puts the next step on '
+            'tonight\'s plan; in game it gets a map pin.</p>' + "".join(rows) + "</div>")
+
+
 def render_plan(app, who, note=None, error=None):
     choices = app.char_choices()
     if who not in [k for k, _ in choices]:
@@ -1327,11 +1373,15 @@ def render_plan(app, who, note=None, error=None):
              in_game_line(app)]
     # quests
     log = {q.get("id"): q for q in ((addon_c or {}).get("quests") or [])}
+    chains = (addon_c or {}).get("chains") or []
+    by_plan = {e.get("planned"): e for e in chains if e.get("planned")}
     rows = []
     for q in p["quests"]:
         lq = log.get(q.get("questID"))
         st = "done" if q.get("id") in done else ("ready to turn in" if lq and lq.get("complete") else
                                                   "in the quest log" if lq else "not picked up yet")
+        ce = by_plan.get(q.get("id"))
+        st += chain_note(ce, lq is not None or q.get("id") in done)
         rows.append(f'<div class="row small"><span>{esc(q.get("title"))}<br><span class="muted">{esc(st)}'
                     f'{(" · " + esc(q.get("note"))) if q.get("note") else ""}</span></span>{_remove_btn(who, "quests", q["id"])}</div>')
     opts = "".join(f'<option value="{esc(q.get("id"))}|{esc(q.get("title"))}">{esc(q.get("title"))}</option>'
@@ -1343,6 +1393,7 @@ def render_plan(app, who, note=None, error=None):
 {pick}<label>{"Or type" if opts else "Type"} a quest to pick up</label><input name="title" placeholder="e.g. The Defias Brotherhood" maxlength="80">
 <label>Note (optional)</label><input name="note" placeholder="e.g. with Ana, after the Deadmines" maxlength="120">
 <button class="ghost" type="submit" style="margin-top:0">Add quest</button></form></div>''')
+    parts.append(render_chains_card(who, chains, p["quests"]))
     # shopping
     done_tag = ' <span class="tip">done</span>'
     rows = [f'<div class="row small"><span>{esc(s.get("name"))} &#215; {esc(s.get("count"))}'
@@ -1606,6 +1657,8 @@ def parse_pos(text):
 def plan_entry_from_form(app, section, f, who):
     if section == "quests":
         e = {"title": f.get("title"), "note": f.get("note")}
+        if str(f.get("questID") or "").strip().isdigit():
+            e["questID"] = f["questID"].strip()
         if f.get("from_log") and not (f.get("title") or "").strip():
             qid, _, title = f["from_log"].partition("|")
             e.update(questID=qid, title=title)

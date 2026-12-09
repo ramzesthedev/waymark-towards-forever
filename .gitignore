@@ -48,3 +48,6 @@ tests/WaymarkTowardsForever.lua
 .idea/
 Thumbs.db
 .DS_Store
+
+# --- Quest data download cache (tools/build_questdata.py) ---
+tools/.pfquest-cache/

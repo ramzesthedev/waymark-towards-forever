@@ -63,7 +63,7 @@ with open(fixture, encoding="utf-8") as f:
 payload = wu.build_payload(sv, time.time())
 check("addon fixture parses into a payload with characters", payload.get("characters"))
 
-check("version is 0.7.0", wl.VERSION == "0.7.0")
+check("version is 0.8.0", wl.VERSION == "0.8.0")
 
 # ---- game add-on install (fake game folder; the real one is only read) ----
 FAKE = os.path.join(HOME, "Games", "World of Warcraft")
@@ -170,7 +170,7 @@ if exe:
             pass
     check("Waymark.exe starts and serves", up)
     s, body = get("/", port=PORT + 1)
-    check("exe shows version 0.7.0", "0.7.0" in body)
+    check("exe shows version 0.8.0", "0.8.0" in body)
     for _ in range(20):
         if wad.status(FAKE)["state"] == "current":
             break

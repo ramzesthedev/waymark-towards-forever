@@ -260,6 +260,7 @@ function GetAuctionItemInfo(_, i) local a = AH_LIST[i]; return a[1], nil, a[2], 
 INVITED = nil
 C_PartyInfo.InviteUnit = function(n) INVITED = n end
 
+function SelectQuestLogEntry() end   -- Classic quest log click
 -- ---------------------------------------------------------------- load the addon
 local ns = {}
 for _, file in ipairs(ADDON_FILES) do
@@ -294,7 +295,7 @@ fire("PLAYER_LEVEL_UP", 15)
 fire("PLAYER_EQUIPMENT_CHANGED", 5, false); runTimers()
 wm("link wmf-7k3q"); wm("link bad"); wm("status")
 local c = WaymarkDB.characters["Player-0000-0A1B2C3D"]
-check(WaymarkDB.addonVersion == "0.6.0" and WaymarkDB.schema == 4, "version/schema")
+check(WaymarkDB.addonVersion == "0.7.0" and WaymarkDB.schema == 4, "version/schema")
 check(#c.gear == 3, "3 visible items expected, got " .. #c.gear)
 check(c.gear[1].slot == "chest" and c.gear[1].id == 2300 and c.gear[1].ilvl == 12, "gear 1")
 check(c.gear[3].slot == "ranged" and c.gear[3].id == 3027 and c.gear[3].name == nil, "gear 3")
@@ -832,6 +833,247 @@ check(ns.currentRun() == nil, "People Book off: no run tracking")
 instance = { false, "none" }; units.party1 = nil; fire("PLAYER_ENTERING_WORLD"); fire("GROUP_ROSTER_UPDATE")
 wm("options people on")
 ok("0.6 options")
+
+-- ---------------------------------------------------------------- 18. Quest chains (0.7)
+do
+  check(ns.QD and ns.QD.q[783] and ns.QD.count > 4000, "quest data loaded")
+  local cc = ns.char(); cc.level = 15; level = 15
+  COMPLETED = {}
+  C_QuestLog.IsQuestFlaggedCompleted = function(id) return COMPLETED[id] or false end
+  C_QuestLog.GetAllCompletedQuestIDs = function() local t = {}; for id in pairs(COMPLETED) do t[#t+1] = id end; return t end
+  local st, why, missing = ns.canTake(7)
+  check(st == "locked" and missing[1] == 783 and why[1]:find("A Threat Within"), "prerequisite missing: " .. tostring(st) .. " " .. tostring(why[1]))
+  COMPLETED[783] = true
+  check(ns.canTake(7) == "available", "prerequisite done: available")
+  local ch = ns.chainOf(15)
+  check(table.concat(ch.steps, ",") == "783,7,15,21,54" and ch.pos == 3, "chain of Investigate Echo Ridge: " .. table.concat(ch.steps, ","))
+  for _, b in ipairs(ch.branches) do check(ns.questFits(b.id), "branches only list quests for you") end
+  local s2, w2 = ns.canTake(3100)
+  check(s2 == "notforyou" and w2[1] == "Warrior only", "class/race letters: " .. tostring(w2[1]))
+  local s3, w3 = ns.canTake(823)
+  check(s3 == "notforyou" and w3[1]:find("Horde"), "Horde quest: " .. tostring(w3[1]))
+  check(ns.findQuest("kobold camp cleanup") == 7 and ns.findQuest("Investigate Echo") == 15 and ns.findQuest("15") == 15, "find by name or ID")
+  local facts = table.concat(ns.questFacts(7), "\n")
+  check(facts:find("Starts: Marshal McBride, Elwynn Forest 48.9, 41.6") and facts:find("Opens: 'Investigate Echo Ridge'"), "facts: start and follow-ups")
+  check(#ns.leadsTo(54) > 0 and table.concat(ns.questFacts(54), "\n"):find("Leads you to"), "breadcrumb: Report to Goldshire leads on")
+  local bcTo = ns.leadsTo(54)[1]
+  local into = ns.breadcrumbsTo(bcTo); local hasIt = false
+  for _, x in ipairs(into) do if x == 54 then hasIt = true end end
+  check(hasIt, "breadcrumb seen from the other side")
+  -- XP Guard: grey quests
+  cc.level = 30
+  check(table.concat(ns.questFacts(7), "\n"):find("grey to you"), "XP Guard: grey quest noted")
+  cc.level = 15
+  -- tooltip on a quest giver
+  units.mouseover = { name = "Marshal McBride", guid = "Creature-0-1-2-3-197-00001" }
+  local tl = table.concat(ns.chainTooltipLines("mouseover"), "\n")
+  check(tl:find("Quest: Kobold Camp Cleanup %(chain step 2 of 5%)"), "tooltip: " .. tl)
+  -- in the log: pins for the next step
+  table.insert(questLog, { questID = 7, title = "Kobold Camp Cleanup", level = 2 })
+  fire("QUEST_LOG_UPDATE"); advance(2); runTimers()
+  local pins = ns.chainPins(); local nextPin
+  for _, p in ipairs(pins) do if p.label == "Next: Investigate Echo Ridge" then nextPin = p end end
+  check(nextPin and nextPin.mapID == 1429 and math.abs(nextPin.x - 0.489) < 0.001, "pin for the next step in Elwynn")
+  local mine = ns.myChains()
+  check(#mine >= 1 and mine[1].nextID == 15, "chains you're on")
+  -- phone plan: a quest that needs an earlier one
+  WaymarkInbox.plan = { chars = { andrei = { quests = { { id = "qx1", title = "Skirmish at Echo Ridge" } } } } }
+  local pq = ns.planFor("Andrei").quests[1]
+  check(ns.questStatus(pq):find("not yet: first finish 'Investigate Echo Ridge'"), "plan quest checked: " .. ns.questStatus(pq))
+  local planPin
+  for _, p in ipairs(ns.chainPins()) do if p.label == "Plan: Investigate Echo Ridge" then planPin = p end end
+  check(planPin == nil, "needed quest not yet open: no plan pin")
+  -- learning what Forever changed: a new quest and its follow-up
+  local qid, qtitle = 990001, "Wings over Westfall"
+  function GetQuestID() return qid end
+  function GetTitleText() return qtitle end
+  units.questnpc = { name = "Skyborne Herald", guid = "Creature-0-1-2-3-99001-00001" }
+  fire("QUEST_DETAIL")
+  local nq = ns.questRecord(990001)
+  check(nq and nq.forever and nq.start.name == "Skyborne Herald" and nq.start.mapID == 1436, "new Forever quest learned")
+  fire("QUEST_COMPLETE"); fire("QUEST_TURNED_IN", 990001)
+  qid, qtitle = 990002, "Wings over the Barrens"
+  fire("QUEST_DETAIL")
+  local lch = ns.chainOf(990002)
+  check(table.concat(lch.steps, ",") == "990001,990002", "follow-up learned from the same NPC")
+  qid, qtitle = 18, "Brotherhood of Thieves"
+  units.questnpc = { name = "Deputy Forever", guid = "Creature-0-1-2-3-77777-00001" }
+  fire("QUEST_DETAIL")
+  local f18 = table.concat(ns.questFacts(18), "\n")
+  check(f18:find("Deputy Forever") and f18:find("Forever changed it"), "changed quest giver shown")
+  units.questnpc = nil
+  -- chat line after a step
+  COMPLETED[7] = true
+  table.remove(questLog)
+  fire("QUEST_TURNED_IN", 7)
+  check(said("step 2 of 5 done%. Next: Investigate Echo Ridge"), "turn-in line with the next step")
+  fire("QUEST_ACCEPTED", 15)
+  check(said("Investigate Echo Ridge is step 3 of 5"), "accept line")
+  -- commands
+  wm("chain Kobold Camp Cleanup")
+  check(ns.cardShown("chain") and said("A Threat Within: step 2 of 5"), "/waymark chain card")
+  wm("prereq Simple Letter"); check(said("Simple Letter: not for you, Warrior only"), "/waymark prereq")
+  wm("chain Nothing Like This Quest"); check(said("no quest found called"), "unknown quest")
+  wm("chains here"); check(said("quests you can take in this zone") or said("no quests left to take"), "/waymark chains here")
+  -- phone snapshot
+  table.insert(questLog, { questID = 15, title = "Investigate Echo Ridge", level = 3 })
+  fire("QUEST_LOG_UPDATE"); advance(2); runTimers()
+  ns.chainSnapshot()
+  local inChain
+  for _, e in ipairs(cc.chains) do if e.id == 15 then inChain = e end end
+  check(inChain and inChain.step == 3 and inChain.next and inChain.next.id == 21, "chain from the quest log in the snapshot")
+  local found
+  for _, e in ipairs(cc.chains) do if e.title == "Skirmish at Echo Ridge" then found = e end end
+  check(found and found.planned and found.needs and found.needs.title == "Investigate Echo Ridge" and found.chain == "A Threat Within", "snapshot for the phone")
+  check(ns.buildBrief() and true, "brief still builds")
+  -- options
+  local wch = widget2("chains")
+  check(wch and wch.row.kind == "toggle" and widget2("chainPins") and widget2("chainTooltip") and widget2("chainChat"), "on/off switches in the options window")
+  wm("options chains off")
+  check(#ns.chainPins() == 0 and #ns.chainTooltipLines("mouseover") == 0, "off: no pins, no tooltip lines")
+  wm("chain 7"); check(said("Quest chains are off"), "off: command says so")
+  wm("options chains on")
+  wm("options chainTooltip off"); check(#ns.chainTooltipLines("mouseover") == 0, "tooltip switch")
+  wm("options chainTooltip on")
+  units.mouseover = nil
+  ok("Quest chains")
+end
+
+-- ---------------------------------------------------------------- 19. Quest chains panel and party (0.7)
+do
+  local function lines() local t = {}; for _, l in ipairs(ns.chainPanelLines()) do t[#t + 1] = l[1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end; return table.concat(t, "\n") end
+  ns.refreshChainPanel()
+  local pl = lines()
+  check(pl:find("A Threat Within  5 steps") and pl:find("You: step 3/5 Investigate Echo Ridge %- in log"), "panel solo: " .. pl)
+  check(WaymarkChainPanel and WaymarkChainPanel:IsShown(), "panel on screen")
+  SelectQuestLogEntry(4)   -- click Investigate Echo Ridge in the quest log
+  check(lines():find("%(selected%)"), "quest log click selects the chain")
+  -- a party member with Waymark
+  units.party1 = { name = "Ana", level = 15, guid = "Player-1-ANA" }
+  fire("GROUP_ROSTER_UPDATE"); advance(2); runTimers(); advance(3); runTimers()
+  local qc = lastSent("QC")
+  check(qc and qc.kind == "PARTY" and qc.text:find("783,15,l,2,5"), "your place shared with the party: " .. tostring(qc and qc.text))
+  check(lines():find("Ana: no Waymark"), "member without Waymark yet")
+  addonMsg("Ana", "1|QC|783,15,a,2,5;12,13,l,1,3", "PARTY"); advance(3); runTimers(); advance(3); runTimers()
+  pl = lines()
+  check(pl:find("Ana: step 3/5 Investigate Echo Ridge %- can take it"), "Ana's step: " .. pl)
+  check(pl:find("Ana can take Investigate Echo Ridge too: share it"), "share hint")
+  check(pl:find("The People's Militia") and pl:find("You: step 1/3 The People's Militia %- can take it"), "Ana's other chain with your place in it")
+  qc = lastSent("QC")
+  check(qc.text:find("12,12,a,0,3"), "and you answer with your place in her chain: " .. qc.text)
+  local before = #SENT
+  addonMsg("Ana", "1|QC|783,15,a,2,5;12,13,l,1,3", "PARTY"); advance(3); runTimers(); advance(3); runTimers()
+  check(#SENT == before, "no answer when nothing changed")
+  -- givers new in Forever, shared both ways
+  addonMsg("Ana", "1|QG|990777|Skyborne Scout|88001|1436|0.500|0.400|Westfall|Feathers for the Nest", "PARTY")
+  local g = ns.questRecord(990777)
+  check(g and g.start.name == "Skyborne Scout" and g.start.mapID == 1436 and ns.placeText(g.start):find("seen by Ana"), "giver learned from Ana")
+  check(not ns.learnGiver(990001, "Ana", "Someone Else", 1, 1436, 0.1, 0.1, "Westfall", "x"), "what you saw yourself wins")
+  function GetQuestID() return 990003 end
+  function GetTitleText() return "Feathers for the Nest II" end
+  units.questnpc = { name = "Skyborne Elder", guid = "Creature-0-1-2-3-88002-00001" }
+  fire("QUEST_DETAIL")
+  local qg = lastSent("QG")
+  check(qg and qg.kind == "PARTY" and qg.text:find("990003|Skyborne Elder|88002|1436"), "your new giver shared: " .. tostring(qg and qg.text))
+  units.questnpc = nil
+  -- clicking a line opens the chain card; folding; combat; commands
+  ns.hideCard("chain")
+  WaymarkChainPanel.fold.scripts.OnClick(WaymarkChainPanel.fold)
+  check(WaymarkDB.chainPanelFolded and WaymarkChainPanel.title:GetText():find("Quest chains %(%d+%)"), "panel folds")
+  WaymarkChainPanel.fold.scripts.OnClick(WaymarkChainPanel.fold)
+  ns.showChain(15); check(ns.cardShown("chain"), "line click opens the card")
+  wm("party"); check(said("Ana: step 3/5"), "/waymark party")
+  fire("PLAYER_REGEN_DISABLED"); check(not WaymarkChainPanel:IsShown(), "panel hides in combat")
+  fire("PLAYER_REGEN_ENABLED"); advance(2); runTimers(); check(WaymarkChainPanel:IsShown(), "and comes back")
+  wm("options chainParty off"); check(ns.chainShareNow(true) == false, "sharing off: nothing sent")
+  wm("options chainParty on")
+  wm("panel"); check(not WaymarkChainPanel:IsShown(), "/waymark panel hides it")
+  wm("panel"); check(WaymarkChainPanel:IsShown(), "/waymark panel shows it")
+  check(widget2("chainPanel") and widget2("chainParty"), "panel and party switches in the options window")
+  ns.chainSnapshot()
+  local e15; for _, e in ipairs(ns.char().chains) do if e.id == 15 then e15 = e end end
+  check(e15 and e15.party and e15.party[1].name == "Ana" and e15.party[1].step == 3 and e15.party[1].status == "can take it", "party places saved for the phone")
+  units.party1 = nil; fire("GROUP_ROSTER_UPDATE"); advance(3); runTimers()
+  check(ns.partyChains().Ana == nil and not lines():find("Ana"), "left the group: gone from the panel")
+  ok("Quest chains panel and party")
+end
+
+-- ---------------------------------------------------------------- 20. Party on one quest (0.7)
+do
+  local function strip(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+  local function view(id) local t = {}; for _, l in ipairs(ns.questViewLines(id)) do t[#t + 1] = strip(l[1]) end; return table.concat(t, "\n") end
+  C_Map.GetMapInfo = function(id) if id == 1436 then return { name = "Westfall" } end end
+  units.party1 = { name = "Ana", level = 15, guid = "Player-1-ANA" }
+  units.party2 = { name = "Bela", level = 14, guid = "Player-1-BELA" }
+  fire("GROUP_ROSTER_UPDATE"); advance(2); runTimers(); advance(3); runTimers()
+  ns.chainViewQuest(15)
+  local qq, qo = lastSent("QQ"), lastSent("QO")
+  check(qq and qq.kind == "PARTY" and qq.text == "1|QQ|15", "asks the party about the quest")
+  check(qo and qo.kind == "PARTY" and qo.text:find("^1|QO|15:%d+/15:0"), "your log shared, viewed quest first: " .. tostring(qo and qo.text))
+  addonMsg("Ana", "1|QO|15:3/8:0;101:20/20:1", "PARTY")
+  addonMsg("Bela", "1|QA|15|w|first finish 'Kobold Camp Cleanup'", "WHISPER")
+  local v = view(15)
+  check(v:find("Quest: Investigate Echo Ridge") and v:find("You: on it"), "your line: " .. v)
+  check(v:find("Ana: on it 3/8 %- Westfall 30%.0, 86%.0"), "Ana progress and position: " .. v:gsub(string.char(10), " // "))
+  check(v:find("Bela: not yet first finish 'Kobold Camp Cleanup'"), "Bela's answer: " .. v)
+  local pl = {}; for _, l in ipairs(ns.chainPanelLines()) do pl[#pl + 1] = strip(l[1]) end
+  check(pl[1] == "Quest: Investigate Echo Ridge", "quest view on top of the panel")
+  local anaPin, belaPin
+  for _, prov in ipairs(ns.pinProviders) do
+    for _, p in ipairs(prov() or {}) do
+      if p.id == "partyAna" then anaPin = p end
+      if p.id == "partyBela" then belaPin = p end
+    end
+  end
+  check(anaPin and anaPin.mapID == 1436 and anaPin.label == "Ana: Investigate Echo Ridge" and anaPin.lines[1]:find("3/8"), "map pin where Ana is")
+  check(not belaPin, "no pin for someone not on it")
+  addonMsg("Ana", "1|QO|15:8/8:1", "PARTY")
+  check(view(15):find("Ana: ready to turn in 8/8"), "Ana ready")
+  -- they ask you
+  addonMsg("Ana", "1|QQ|7", "PARTY")
+  local qa = lastSent("QA")
+  check(qa and qa.kind == "WHISPER" and qa.target == "Ana" and qa.text:find("^1|QA|7|d|"), "you answer: done")
+  addonMsg("Ana", "1|QQ|3100", "PARTY")
+  check(lastSent("QA").text:find("^1|QA|3100|x|Warrior only"), "you answer: not for you, and why")
+  -- by command
+  advance(1); wm("quest Kobold Camp Cleanup")
+  check(said("Quest: Kobold Camp Cleanup") and lastSent("QQ").text == "1|QQ|7", "/waymark quest NAME")
+  wm("options chainQuestView off")
+  check(#ns.questViewLines(15) == 0, "option off: no quest view")
+  wm("options chainQuestView on")
+  units.party1, units.party2 = nil, nil; fire("GROUP_ROSTER_UPDATE"); advance(3); runTimers()
+  check(not view(15):find("Ana"), "left the group: gone")
+  ok("Party on one quest")
+end
+
+-- ---------------------------------------------------------------- 21. Party members without Waymark (0.7)
+do
+  local function strip(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+  local function view(id) local t = {}; for _, l in ipairs(ns.questViewLines(id)) do t[#t + 1] = strip(l[1]) end; return table.concat(t, " // ") end
+  wm("share 102"); check(said("can't share .*: you're not in a group"), "share needs a group")
+  units.party1 = { name = "Cara", level = 15, guid = "Player-1-CARA" }
+  fire("GROUP_ROSTER_UPDATE"); advance(3); runTimers()
+  C_QuestLog.IsUnitOnQuest = function(unit, id) return unit == "party1" and id == 15 end
+  check(view(15):find("Cara: on it %(no Waymark: progress unknown%)"), "game says Cara has it: " .. view(15))
+  check(view(102):find("Cara: not on it %(no Waymark: /wm share"), "game says Cara doesn't: " .. view(102))
+  check(view(7):find("Cara: no Waymark"), "a quest not in your log: unknown")
+  function GetQuestLogIndexByID(id) for i, q in ipairs(questLog) do if q.questID == id then return i end end return 0 end
+  PUSHED = 0; function QuestLogPushQuest() PUSHED = PUSHED + 1 end
+  wm("share 102")
+  check(PUSHED == 1 and said("sharing Red Leather Bandanas"), "/waymark share uses the game's Share")
+  fire("CHAT_MSG_SYSTEM", "Cara has completed that quest.")
+  check(view(102):find("Cara: done has done it %(the game says%)"), "the game's answer: done: " .. view(102))
+  ERR_QUEST_PUSH_INVALID_S = "%s is not eligible for that quest."
+  wm("share Investigate Echo Ridge")
+  fire("CHAT_MSG_SYSTEM", "Cara is not eligible for that quest.")
+  check(view(15):find("Cara: can't take it level, class, race"), "the game's answer: not eligible: " .. view(15))
+  wm("share Kobold Camp Cleanup"); check(said("it isn't in your quest log"), "only quests in your log")
+  advance(60); fire("CHAT_MSG_SYSTEM", "Cara has accepted your quest.")
+  check(not view(15):find("accepted"), "old shares are not matched to late messages")
+  C_QuestLog.IsUnitOnQuest = nil
+  units.party1 = nil; fire("GROUP_ROSTER_UPDATE"); advance(3); runTimers()
+  ok("Party members without Waymark")
+end
 
 CHECKS = "all checks passed (" .. #passed .. " groups): " .. table.concat(passed, "; ")
 

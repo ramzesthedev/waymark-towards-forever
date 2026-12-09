@@ -195,6 +195,19 @@ def as_list(v):
 # --------------------------------------------------------------------------
 # Payload
 # --------------------------------------------------------------------------
+def chain_entry(e):
+    """One Quest chains entry from the add-on, with only the fields the phone shows."""
+    keep = ("id", "title", "status", "why", "step", "total", "done", "chain", "start", "planned", "level", "min")
+    out = {k: e.get(k) for k in keep if e.get(k) is not None}
+    for k in ("next", "needs"):
+        if isinstance(e.get(k), dict):
+            out[k] = {kk: e[k].get(kk) for kk in ("id", "title", "status", "start", "min") if e[k].get(kk) is not None}
+    party = [p for p in as_list(e.get("party")) if isinstance(p, dict)]
+    if party:
+        out["party"] = [{k: p.get(k) for k in ("name", "step", "total", "quest", "status")} for p in party[:4]]
+    return out
+
+
 def build_payload(sv, source_mtime):
     db = sv.get("WaymarkDB") or {}
     saved_at = db.get("lastSaveAt") or int(source_mtime)
@@ -235,6 +248,9 @@ def build_payload(sv, source_mtime):
             "restedFullAt": rested_full_at(c),
             "lockouts": as_list(c.get("saved")),
             "auctions": as_list(c.get("auctions")),
+            # 0.7: Quest chains (your chains, your plan's quests checked) and how many quests you finished
+            "chains": [chain_entry(e) for e in as_list(c.get("chains")) if isinstance(e, dict)],
+            "questsDone": c.get("questsDoneCount"),
         })
     return {
         "schema": db.get("schema"),
