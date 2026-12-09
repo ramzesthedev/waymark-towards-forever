@@ -157,6 +157,34 @@ class FeatureTests(unittest.TestCase):
         self.req("POST", "/plan/remove", {"c": "andrei", "section": "quests", "id": qid})
         self.assertEqual(self.app.plan.for_char("andrei")["quests"], [])
 
+    def test_quest_chains_on_the_plan(self):
+        """0.7: the add-on's Quest chains reach the phone plan; 'Plan it' puts the next step on it."""
+        payload, _, _ = self.app.save_file()
+        andrei = next(c for c in payload["characters"] if c["name"] == "Andrei")
+        chain = next(e for e in andrei["chains"] if e["id"] == 15)
+        self.assertEqual((chain["chain"], chain["step"], chain["total"], chain["next"]["id"]), ("A Threat Within", 3, 5, 21))
+        planned = next(e for e in andrei["chains"] if e.get("planned"))
+        self.assertEqual(planned["needs"]["title"], "Investigate Echo Ridge")
+        self.assertGreaterEqual(andrei["questsDone"], 1)
+        st, _, body = self.req("GET", "/plan?c=andrei")
+        for want in ("Quest chains", "A Threat Within: step 3 of 5", "next: Skirmish at Echo Ridge", "Marshal McBride, Elwynn Forest", "Plan it"):
+            self.assertIn(want, body, want)
+        st, loc, _ = self.req("POST", "/plan/add", {"c": "andrei", "section": "quests", "title": "Skirmish at Echo Ridge", "questID": "21"})
+        self.assertEqual(st, 303, loc)
+        lua, ib = self.inbox()
+        qs = ib.plan.chars.andrei.quests
+        self.assertIn(21, [qs[i].questID for i in range(1, len(qs) + 1)])
+        st, _, body = self.req("GET", "/plan?c=andrei")
+        self.assertNotIn('name="questID" value="21"', body)   # already on the plan: no second button
+        note = wl.chain_note({"chain": "A Threat Within", "step": 4, "total": 5, "status": "locked",
+                              "why": "first finish 'Investigate Echo Ridge'",
+                              "needs": {"title": "Investigate Echo Ridge", "start": "Marshal McBride, Elwynn Forest 48.9, 41.6"}}, False)
+        self.assertIn("step 4 of 5 in A Threat Within", note)
+        self.assertIn("not yet: first finish", note)
+        self.assertIn("Investigate Echo Ridge starts at Marshal McBride", note)
+        for e in list(self.app.plan.for_char("andrei")["quests"]):
+            self.req("POST", "/plan/remove", {"c": "andrei", "section": "quests", "id": e["id"]})
+
     def test_phone_merge_and_bundle(self):
         ops = [{"op": "add", "char": "andrei", "section": "notes", "item": {"id": "n1a2b3c4d", "text": "Written on the bus"}},
                {"op": "add", "char": "andrei", "section": "notes", "item": {"id": "n1a2b3c4d", "text": "Written on the bus"}},

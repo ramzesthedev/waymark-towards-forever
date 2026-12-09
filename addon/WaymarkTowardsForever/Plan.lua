@@ -48,6 +48,14 @@ function ns.questStatus(q)
   if ns.planDone(q.id) then return "done" end
   local lq = questInLog(q)
   if lq then return lq.complete and "ready to turn in" or "in your quest log" end
+  -- Quest chains: can you take it yet, and where does it start?
+  local id = q.questID or (ns.findQuest and q.title and ns.findQuest(q.title))
+  if id and ns.canTake and ns.setting("chains") and ns.questRecord(id) then
+    local st, why = ns.canTake(id)
+    if st == "done" then return "done" end
+    if st == "locked" or st == "notforyou" then return "not yet: " .. table.concat(why, "; ") end
+    if st == "available" then return "not picked up yet, starts at " .. ns.placeText(ns.questRecord(id).start) end
+  end
   return "not picked up yet"
 end
 
@@ -155,7 +163,13 @@ function ns.refreshPins()
   if not cv or not mapID then return end
   local w, h = cv:GetWidth(), cv:GetHeight()
   local c, i = ns.char(), 0
-  for _, p in ipairs(ns.planFor(c and c.name).pins) do
+  local all = {}
+  for _, p in ipairs(ns.planFor(c and c.name).pins) do all[#all + 1] = p end
+  for _, provider in ipairs(ns.pinProviders or {}) do   -- Quest chains add theirs
+    local ok, extra = pcall(provider)
+    if ok and type(extra) == "table" then for _, p in ipairs(extra) do all[#all + 1] = p end end
+  end
+  for _, p in ipairs(all) do
     if p.mapID == mapID and p.x and p.y and not ns.planDone(p.id) then
       i = i + 1
       local f = pinFrames[i]
@@ -169,6 +183,7 @@ function ns.refreshPins()
           GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
           GameTooltip:AddLine("Waymark: " .. tostring(self.pin.label or "pin"), 0.95, 0.66, 0.23)
           if self.pin.at then GameTooltip:AddLine("at " .. ns.clock(self.pin.at) .. (self.pin.at < time() and " (passed)" or ""), 1, 1, 1) end
+          for _, l in ipairs(self.pin.lines or {}) do GameTooltip:AddLine(l, 1, 1, 1, true) end
           GameTooltip:AddLine(string.format("%.1f, %.1f", self.pin.x * 100, self.pin.y * 100), 0.64, 0.68, 0.8)
           GameTooltip:Show()
         end)
@@ -178,6 +193,7 @@ function ns.refreshPins()
       f:SetParent(cv)
       f:SetFrameLevel(2000)
       f.pin = p
+      f.tex:SetTexture(p.icon or "Interface\\Icons\\INV_Misc_Map_01")
       f:ClearAllPoints()
       f:SetPoint("CENTER", cv, "TOPLEFT", p.x * w, -p.y * h)
       f:Show()
@@ -264,4 +280,5 @@ ns.on("PLAYER_LOGIN", function()
   hookMap()
   ns.after(3, function() checkShopping(false); watchPlanned(); schedulePins() end)
 end)
-ns.on("QUEST_ACCEPTED", function() ns.after(2, watchPlanned) end)
+ns.on("QUEST_ACCEPTED", function() ns.after(2, watchPlanned); ns.after(2, ns.refreshPins) end)
+ns.pinProviders = ns.pinProviders or {}

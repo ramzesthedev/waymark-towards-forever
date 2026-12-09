@@ -294,7 +294,7 @@ fire("PLAYER_LEVEL_UP", 15)
 fire("PLAYER_EQUIPMENT_CHANGED", 5, false); runTimers()
 wm("link wmf-7k3q"); wm("link bad"); wm("status")
 local c = WaymarkDB.characters["Player-0000-0A1B2C3D"]
-check(WaymarkDB.addonVersion == "0.6.0" and WaymarkDB.schema == 4, "version/schema")
+check(WaymarkDB.addonVersion == "0.7.0" and WaymarkDB.schema == 4, "version/schema")
 check(#c.gear == 3, "3 visible items expected, got " .. #c.gear)
 check(c.gear[1].slot == "chest" and c.gear[1].id == 2300 and c.gear[1].ilvl == 12, "gear 1")
 check(c.gear[3].slot == "ranged" and c.gear[3].id == 3027 and c.gear[3].name == nil, "gear 3")
@@ -832,6 +832,111 @@ check(ns.currentRun() == nil, "People Book off: no run tracking")
 instance = { false, "none" }; units.party1 = nil; fire("PLAYER_ENTERING_WORLD"); fire("GROUP_ROSTER_UPDATE")
 wm("options people on")
 ok("0.6 options")
+
+-- ---------------------------------------------------------------- 18. Quest chains (0.7)
+do
+  check(ns.QD and ns.QD.q[783] and ns.QD.count > 4000, "quest data loaded")
+  local cc = ns.char(); cc.level = 15; level = 15
+  COMPLETED = {}
+  C_QuestLog.IsQuestFlaggedCompleted = function(id) return COMPLETED[id] or false end
+  C_QuestLog.GetAllCompletedQuestIDs = function() local t = {}; for id in pairs(COMPLETED) do t[#t+1] = id end; return t end
+  local st, why, missing = ns.canTake(7)
+  check(st == "locked" and missing[1] == 783 and why[1]:find("A Threat Within"), "prerequisite missing: " .. tostring(st) .. " " .. tostring(why[1]))
+  COMPLETED[783] = true
+  check(ns.canTake(7) == "available", "prerequisite done: available")
+  local ch = ns.chainOf(15)
+  check(table.concat(ch.steps, ",") == "783,7,15,21,54" and ch.pos == 3, "chain of Investigate Echo Ridge: " .. table.concat(ch.steps, ","))
+  for _, b in ipairs(ch.branches) do check(ns.questFits(b.id), "branches only list quests for you") end
+  local s2, w2 = ns.canTake(3100)
+  check(s2 == "notforyou" and w2[1] == "Warrior only", "class/race letters: " .. tostring(w2[1]))
+  local s3, w3 = ns.canTake(823)
+  check(s3 == "notforyou" and w3[1]:find("Horde"), "Horde quest: " .. tostring(w3[1]))
+  check(ns.findQuest("kobold camp cleanup") == 7 and ns.findQuest("Investigate Echo") == 15 and ns.findQuest("15") == 15, "find by name or ID")
+  local facts = table.concat(ns.questFacts(7), "\n")
+  check(facts:find("Starts: Marshal McBride, Elwynn Forest 48.9, 41.6") and facts:find("Opens: 'Investigate Echo Ridge'"), "facts: start and follow-ups")
+  check(#ns.leadsTo(54) > 0 and table.concat(ns.questFacts(54), "\n"):find("Leads you to"), "breadcrumb: Report to Goldshire leads on")
+  local bcTo = ns.leadsTo(54)[1]
+  local into = ns.breadcrumbsTo(bcTo); local hasIt = false
+  for _, x in ipairs(into) do if x == 54 then hasIt = true end end
+  check(hasIt, "breadcrumb seen from the other side")
+  -- XP Guard: grey quests
+  cc.level = 30
+  check(table.concat(ns.questFacts(7), "\n"):find("grey to you"), "XP Guard: grey quest noted")
+  cc.level = 15
+  -- tooltip on a quest giver
+  units.mouseover = { name = "Marshal McBride", guid = "Creature-0-1-2-3-197-00001" }
+  local tl = table.concat(ns.chainTooltipLines("mouseover"), "\n")
+  check(tl:find("Quest: Kobold Camp Cleanup %(chain step 2 of 5%)"), "tooltip: " .. tl)
+  -- in the log: pins for the next step
+  table.insert(questLog, { questID = 7, title = "Kobold Camp Cleanup", level = 2 })
+  fire("QUEST_LOG_UPDATE"); advance(2); runTimers()
+  local pins = ns.chainPins(); local nextPin
+  for _, p in ipairs(pins) do if p.label == "Next: Investigate Echo Ridge" then nextPin = p end end
+  check(nextPin and nextPin.mapID == 1429 and math.abs(nextPin.x - 0.489) < 0.001, "pin for the next step in Elwynn")
+  local mine = ns.myChains()
+  check(#mine >= 1 and mine[1].nextID == 15, "chains you're on")
+  -- phone plan: a quest that needs an earlier one
+  WaymarkInbox.plan = { chars = { andrei = { quests = { { id = "qx1", title = "Skirmish at Echo Ridge" } } } } }
+  local pq = ns.planFor("Andrei").quests[1]
+  check(ns.questStatus(pq):find("not yet: first finish 'Investigate Echo Ridge'"), "plan quest checked: " .. ns.questStatus(pq))
+  local planPin
+  for _, p in ipairs(ns.chainPins()) do if p.label == "Plan: Investigate Echo Ridge" then planPin = p end end
+  check(planPin == nil, "needed quest not yet open: no plan pin")
+  -- learning what Forever changed: a new quest and its follow-up
+  local qid, qtitle = 990001, "Wings over Westfall"
+  function GetQuestID() return qid end
+  function GetTitleText() return qtitle end
+  units.questnpc = { name = "Skyborne Herald", guid = "Creature-0-1-2-3-99001-00001" }
+  fire("QUEST_DETAIL")
+  local nq = ns.questRecord(990001)
+  check(nq and nq.forever and nq.start.name == "Skyborne Herald" and nq.start.mapID == 1436, "new Forever quest learned")
+  fire("QUEST_COMPLETE"); fire("QUEST_TURNED_IN", 990001)
+  qid, qtitle = 990002, "Wings over the Barrens"
+  fire("QUEST_DETAIL")
+  local lch = ns.chainOf(990002)
+  check(table.concat(lch.steps, ",") == "990001,990002", "follow-up learned from the same NPC")
+  qid, qtitle = 18, "Brotherhood of Thieves"
+  units.questnpc = { name = "Deputy Forever", guid = "Creature-0-1-2-3-77777-00001" }
+  fire("QUEST_DETAIL")
+  local f18 = table.concat(ns.questFacts(18), "\n")
+  check(f18:find("Deputy Forever") and f18:find("Forever changed it"), "changed quest giver shown")
+  units.questnpc = nil
+  -- chat line after a step
+  COMPLETED[7] = true
+  table.remove(questLog)
+  fire("QUEST_TURNED_IN", 7)
+  check(said("step 2 of 5 done%. Next: Investigate Echo Ridge"), "turn-in line with the next step")
+  fire("QUEST_ACCEPTED", 15)
+  check(said("Investigate Echo Ridge is step 3 of 5"), "accept line")
+  -- commands
+  wm("chain Kobold Camp Cleanup")
+  check(ns.cardShown("chain") and said("A Threat Within: step 2 of 5"), "/waymark chain card")
+  wm("prereq Simple Letter"); check(said("Simple Letter: not for you, Warrior only"), "/waymark prereq")
+  wm("chain Nothing Like This Quest"); check(said("no quest found called"), "unknown quest")
+  wm("chains here"); check(said("quests you can take in this zone") or said("no quests left to take"), "/waymark chains here")
+  -- phone snapshot
+  table.insert(questLog, { questID = 15, title = "Investigate Echo Ridge", level = 3 })
+  fire("QUEST_LOG_UPDATE"); advance(2); runTimers()
+  ns.chainSnapshot()
+  local inChain
+  for _, e in ipairs(cc.chains) do if e.id == 15 then inChain = e end end
+  check(inChain and inChain.step == 3 and inChain.next and inChain.next.id == 21, "chain from the quest log in the snapshot")
+  local found
+  for _, e in ipairs(cc.chains) do if e.title == "Skirmish at Echo Ridge" then found = e end end
+  check(found and found.planned and found.needs and found.needs.title == "Investigate Echo Ridge" and found.chain == "A Threat Within", "snapshot for the phone")
+  check(ns.buildBrief() and true, "brief still builds")
+  -- options
+  local wch = widget2("chains")
+  check(wch and wch.row.kind == "toggle" and widget2("chainPins") and widget2("chainTooltip") and widget2("chainChat"), "on/off switches in the options window")
+  wm("options chains off")
+  check(#ns.chainPins() == 0 and #ns.chainTooltipLines("mouseover") == 0, "off: no pins, no tooltip lines")
+  wm("chain 7"); check(said("Quest chains are off"), "off: command says so")
+  wm("options chains on")
+  wm("options chainTooltip off"); check(#ns.chainTooltipLines("mouseover") == 0, "tooltip switch")
+  wm("options chainTooltip on")
+  units.mouseover = nil
+  ok("Quest chains")
+end
 
 CHECKS = "all checks passed (" .. #passed .. " groups): " .. table.concat(passed, "; ")
 

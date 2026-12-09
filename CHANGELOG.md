@@ -2,6 +2,30 @@
 
 Not yet tested in the live game. The phone works on home Wi-Fi only until the Waymark server is online.
 
+## Not released yet: add-on 0.7.0, Waymark for PC 0.8.0
+
+- **Quest chains** (add-on, on/off in `/wm` under Every day, with three sub-switches).
+  - `/wm chain` (the quest selected in your log) or `/wm chain NAME or ID`: a card with the whole
+    chain, a `>>` on your step, done / in log / ready / can take now / not yet / not for you for
+    each step, and where the next step starts (NPC, zone, coordinates; or the item or object).
+  - The facts of a quest: level and minimum level, Alliance/Horde/race/class only, profession
+    needed, items to bring, the quest before it ("any one of"), quests that only send you there
+    (breadcrumbs), what it opens next, quests you can only do one of, holiday quests.
+  - `/wm prereq NAME`: only the "can I take it?" check. `/wm chains`: every chain you are on and
+    its next step. `/wm chains here`: quests you can take in this zone that still give you XP.
+  - Tooltips on quest givers: which quests they give you now or later, what you can turn in.
+  - World map pins (same pins as the phone plan): your chains' next steps, turn-ins of finished
+    chain quests, the quests on your phone plan (or the quest you need before them).
+  - A chat line when you take or finish a chain step. A Login Brief section. XP Guard marks grey
+    quests ("little XP") and `/wm xp` says how many quests in the zone still give you XP.
+  - Phone plan: each planned quest says whether you can take it yet and where it (or the quest it
+    needs first) starts. The PC plan page lists your chains with a "Plan it" button for the next step.
+  - Data: the game's own record of finished quests (`C_QuestLog.IsQuestFlaggedCompleted`), what
+    you saw yourself (who offered a quest and where, which quest an NPC offered right after a
+    turn-in: this is how Forever's new and changed quests get in), and 4,311 Classic quests built
+    by `tools/build_questdata.py` from pfQuest's MIT-licensed database (`LICENSE-QuestData.txt`).
+    No Questie code or data.
+
 ## 9 December 2026: add-on 0.6.0, Waymark for PC 0.7.0, server 0.3.0
 
 Seven features that other add-ons already have in some form, each taken further. Every one has an

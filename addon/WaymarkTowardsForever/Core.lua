@@ -24,7 +24,7 @@
 
 local ADDON_NAME, ns = ...
 ns = ns or {}
-local VERSION = "0.6.0"
+local VERSION = "0.7.0"
 local SCHEMA = 4
 local MAX_EVENTS = 200
 local PREFIX = "|cffF2A93BWaymark|r: "
@@ -405,6 +405,11 @@ local DEFAULTS = {
   marketSell = true,   -- Market: sell list in the Login Brief and at the auction house
   duels = true,        -- Ranked duels: record duels and agree a ruleset with the other player
   duelRuleset = "level", -- Ranked duels: the ruleset you offer ("open", "level", "bracket")
+  -- 0.7.0
+  chains = true,       -- Quest chains: prerequisites, where quests start, your place in the chain
+  chainTooltip = true, -- Quest chains: lines on quest givers' tooltips
+  chainPins = true,    -- Quest chains: next step, turn-ins and plan quests on the world map
+  chainChat = true,    -- Quest chains: a chat line when you take or finish a chain step
 }
 
 local function initDB()
@@ -648,6 +653,8 @@ OPTION_HELP = {
   crewLimit = "warn before the 12-level XP limit", crewTasks = "tasks while you wait for friends", crowd = "Crowd map",
   market = "Market", marketRecord = "remember auction prices you see", marketSell = "sell list",
   duels = "Ranked duels", duelRuleset = "duel rules you offer (open, level, bracket)",
+  chains = "Quest chains", chainTooltip = "quest lines on quest givers' tooltips", chainPins = "next chain step on the world map",
+  chainChat = "chat line when you take or finish a chain step",
 }
 ns.CHOICES = {
   partnersMode = { "ask", "list" },
