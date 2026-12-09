@@ -167,7 +167,8 @@ class FeatureTests(unittest.TestCase):
         self.assertEqual(planned["needs"]["title"], "Investigate Echo Ridge")
         self.assertGreaterEqual(andrei["questsDone"], 1)
         st, _, body = self.req("GET", "/plan?c=andrei")
-        for want in ("Quest chains", "A Threat Within: step 3 of 5", "next: Skirmish at Echo Ridge", "Marshal McBride, Elwynn Forest", "Plan it"):
+        for want in ("Quest chains", "A Threat Within: step 3 of 5", "next: Skirmish at Echo Ridge", "Marshal McBride, Elwynn Forest", "Plan it",
+                     "Ana: step 3/5 Investigate Echo Ridge - can take it"):
             self.assertIn(want, body, want)
         st, loc, _ = self.req("POST", "/plan/add", {"c": "andrei", "section": "quests", "title": "Skirmish at Echo Ridge", "questID": "21"})
         self.assertEqual(st, 303, loc)

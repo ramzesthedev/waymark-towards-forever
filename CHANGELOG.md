@@ -4,7 +4,18 @@ Not yet tested in the live game. The phone works on home Wi-Fi only until the Wa
 
 ## Not released yet: add-on 0.7.0, Waymark for PC 0.8.0
 
-- **Quest chains** (add-on, on/off in `/wm` under Every day, with three sub-switches).
+- **Quest chains panel and party sharing.**
+  - A small panel that stays on screen (drag it, "-" folds it, `/wm panel` hides it; it hides in
+    combat). Click a quest in your quest log and the panel shows its chain; click a line for the
+    full card. No typing needed.
+  - In a group, every Waymark player sees where each member is in each chain ("Ana: step 3/5
+    Investigate Echo Ridge - can take it"), with hints: who can get a quest shared from your log,
+    who is ahead. Sent over the party add-on channel only, never in chat. `/wm party` prints it.
+  - More exact: the quest log's own names and levels win over the Classic data, the current
+    step shows its live objectives, starts say "seen in Forever" or "seen by Ana", and quest
+    givers new or changed in Forever are shared with the party.
+  - The phone's plan page shows your party's place in each chain (from your last save).
+- **Quest chains** (add-on, on/off in `/wm` under Every day, with sub-switches).
   - `/wm chain` (the quest selected in your log) or `/wm chain NAME or ID`: a card with the whole
     chain, a `>>` on your step, done / in log / ready / can take now / not yet / not for you for
     each step, and where the next step starts (NPC, zone, coordinates; or the item or object).

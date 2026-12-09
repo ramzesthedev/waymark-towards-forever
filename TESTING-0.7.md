@@ -20,5 +20,12 @@ Install only when the game is closed: copy `addon/WaymarkTowardsForever` over th
 9. - [ ] On the PC plan page, add a quest you can't take yet: after `/wm sync` it says "not yet:
        first finish ..." and where that quest starts. "Plan it" on a chain adds the next step.
 10. - [ ] Turn Quest chains off in `/wm`: no tooltip lines, no pins, no chat lines.
-11. - [ ] Memory: `/run UpdateAddOnMemoryUsage() print(GetAddOnMemoryUsage("WaymarkTowardsForever"))`
+11. - [ ] The Quest chains panel appears on the right. Click a quest in your quest log: its chain
+        shows at the top marked "(selected)". Click a line: the full card opens. "-" folds it.
+12. - [ ] With a friend who also runs Waymark 0.7.0, group up: within a few seconds each panel shows
+        the other's step in every chain ("Ana: step 3/5 ... - can take it"). Nothing appears in chat.
+13. - [ ] One of you takes a quest from an NPC new in Forever: the other's `/wm chain` on that quest
+        says "seen by" the first player.
+14. - [ ] Enter combat: the panel hides, and comes back after. Leave the group: the friend's lines go.
+15. - [ ] Memory: `/run UpdateAddOnMemoryUsage() print(GetAddOnMemoryUsage("WaymarkTowardsForever"))`
         stays under about 6000 (KB).

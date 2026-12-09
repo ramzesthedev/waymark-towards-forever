@@ -260,6 +260,7 @@ function GetAuctionItemInfo(_, i) local a = AH_LIST[i]; return a[1], nil, a[2], 
 INVITED = nil
 C_PartyInfo.InviteUnit = function(n) INVITED = n end
 
+function SelectQuestLogEntry() end   -- Classic quest log click
 -- ---------------------------------------------------------------- load the addon
 local ns = {}
 for _, file in ipairs(ADDON_FILES) do
@@ -936,6 +937,65 @@ do
   wm("options chainTooltip on")
   units.mouseover = nil
   ok("Quest chains")
+end
+
+-- ---------------------------------------------------------------- 19. Quest chains panel and party (0.7)
+do
+  local function lines() local t = {}; for _, l in ipairs(ns.chainPanelLines()) do t[#t + 1] = l[1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end; return table.concat(t, "\n") end
+  ns.refreshChainPanel()
+  local pl = lines()
+  check(pl:find("A Threat Within  5 steps") and pl:find("You: step 3/5 Investigate Echo Ridge %- in log"), "panel solo: " .. pl)
+  check(WaymarkChainPanel and WaymarkChainPanel:IsShown(), "panel on screen")
+  SelectQuestLogEntry(4)   -- click Investigate Echo Ridge in the quest log
+  check(lines():find("%(selected%)"), "quest log click selects the chain")
+  -- a party member with Waymark
+  units.party1 = { name = "Ana", level = 15, guid = "Player-1-ANA" }
+  fire("GROUP_ROSTER_UPDATE"); advance(2); runTimers(); advance(3); runTimers()
+  local qc = lastSent("QC")
+  check(qc and qc.kind == "PARTY" and qc.text:find("783,15,l,2,5"), "your place shared with the party: " .. tostring(qc and qc.text))
+  check(lines():find("Ana: no Waymark"), "member without Waymark yet")
+  addonMsg("Ana", "1|QC|783,15,a,2,5;12,13,l,1,3", "PARTY"); advance(3); runTimers(); advance(3); runTimers()
+  pl = lines()
+  check(pl:find("Ana: step 3/5 Investigate Echo Ridge %- can take it"), "Ana's step: " .. pl)
+  check(pl:find("Ana can take Investigate Echo Ridge too: share it"), "share hint")
+  check(pl:find("The People's Militia") and pl:find("You: step 1/3 The People's Militia %- can take it"), "Ana's other chain with your place in it")
+  qc = lastSent("QC")
+  check(qc.text:find("12,12,a,0,3"), "and you answer with your place in her chain: " .. qc.text)
+  local before = #SENT
+  addonMsg("Ana", "1|QC|783,15,a,2,5;12,13,l,1,3", "PARTY"); advance(3); runTimers(); advance(3); runTimers()
+  check(#SENT == before, "no answer when nothing changed")
+  -- givers new in Forever, shared both ways
+  addonMsg("Ana", "1|QG|990777|Skyborne Scout|88001|1436|0.500|0.400|Westfall|Feathers for the Nest", "PARTY")
+  local g = ns.questRecord(990777)
+  check(g and g.start.name == "Skyborne Scout" and g.start.mapID == 1436 and ns.placeText(g.start):find("seen by Ana"), "giver learned from Ana")
+  check(not ns.learnGiver(990001, "Ana", "Someone Else", 1, 1436, 0.1, 0.1, "Westfall", "x"), "what you saw yourself wins")
+  function GetQuestID() return 990003 end
+  function GetTitleText() return "Feathers for the Nest II" end
+  units.questnpc = { name = "Skyborne Elder", guid = "Creature-0-1-2-3-88002-00001" }
+  fire("QUEST_DETAIL")
+  local qg = lastSent("QG")
+  check(qg and qg.kind == "PARTY" and qg.text:find("990003|Skyborne Elder|88002|1436"), "your new giver shared: " .. tostring(qg and qg.text))
+  units.questnpc = nil
+  -- clicking a line opens the chain card; folding; combat; commands
+  ns.hideCard("chain")
+  WaymarkChainPanel.fold.scripts.OnClick(WaymarkChainPanel.fold)
+  check(WaymarkDB.chainPanelFolded and WaymarkChainPanel.title:GetText():find("Quest chains %(%d+%)"), "panel folds")
+  WaymarkChainPanel.fold.scripts.OnClick(WaymarkChainPanel.fold)
+  ns.showChain(15); check(ns.cardShown("chain"), "line click opens the card")
+  wm("party"); check(said("Ana: step 3/5"), "/waymark party")
+  fire("PLAYER_REGEN_DISABLED"); check(not WaymarkChainPanel:IsShown(), "panel hides in combat")
+  fire("PLAYER_REGEN_ENABLED"); advance(2); runTimers(); check(WaymarkChainPanel:IsShown(), "and comes back")
+  wm("options chainParty off"); check(ns.chainShareNow(true) == false, "sharing off: nothing sent")
+  wm("options chainParty on")
+  wm("panel"); check(not WaymarkChainPanel:IsShown(), "/waymark panel hides it")
+  wm("panel"); check(WaymarkChainPanel:IsShown(), "/waymark panel shows it")
+  check(widget2("chainPanel") and widget2("chainParty"), "panel and party switches in the options window")
+  ns.chainSnapshot()
+  local e15; for _, e in ipairs(ns.char().chains) do if e.id == 15 then e15 = e end end
+  check(e15 and e15.party and e15.party[1].name == "Ana" and e15.party[1].step == 3 and e15.party[1].status == "can take it", "party places saved for the phone")
+  units.party1 = nil; fire("GROUP_ROSTER_UPDATE"); advance(3); runTimers()
+  check(ns.partyChains().Ana == nil and not lines():find("Ana"), "left the group: gone from the panel")
+  ok("Quest chains panel and party")
 end
 
 CHECKS = "all checks passed (" .. #passed .. " groups): " .. table.concat(passed, "; ")

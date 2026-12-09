@@ -1349,6 +1349,8 @@ def render_chains_card(who, chains, planned):
                        f'<input type="hidden" name="section" value="quests"><input type="hidden" name="title" value="{esc(nx["title"])}">'
                        f'<input type="hidden" name="questID" value="{esc(nx.get("id"))}">'
                        '<button class="ghost" type="submit" style="margin:0;padding:4px 10px">Plan it</button></form>')
+        for m in e.get("party") or []:
+            sub += f'<br>{esc(m.get("name"))}: step {esc(m.get("step"))}/{esc(m.get("total"))} {esc(m.get("quest"))} - {esc(m.get("status"))}'
         rows.append(f'<div class="row small"><span>{line}<br><span class="muted">{sub}</span></span>{add}</div>')
     if not rows:
         return ""

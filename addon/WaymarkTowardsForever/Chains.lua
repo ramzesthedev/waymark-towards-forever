@@ -124,8 +124,9 @@ local function quest(id)
   if l then
     q.title = l.t or q.title
     q.lvl = q.lvl or l.lvl
+    if l.lvl then q.lvl = l.lvl end   -- level as the game shows it
     if l.npc then
-      local seen = { kind = "npc", id = l.nid, name = l.npc, zone = l.zone, mapID = l.mapID, x = l.x, y = l.y, seen = true }
+      local seen = { kind = "npc", id = l.nid, name = l.npc, zone = l.zone, mapID = l.mapID, x = l.x, y = l.y, seen = true, by = l.by }
       if q.start and q.start.name and q.start.name ~= l.npc then q.changed = true end
       q.classicStart = q.start
       q.start = seen
@@ -239,6 +240,9 @@ end
 ----------------------------------------------------------------------
 
 function ns.questTitle(id)
+  for _, lq in ipairs((ns.char() or {}).quests or {}) do   -- the game's own name wins (Forever renames some)
+    if lq.id == id and lq.title then return lq.title end
+  end
   local q = quest(id)
   return (q and q.title) or safe(C_QuestLog and call(C_QuestLog.GetTitleForQuestID, id)) or ("quest " .. tostring(id))
 end
@@ -255,7 +259,7 @@ function ns.placeText(p)
   if p.zone then s = s .. ", " .. p.zone end
   local xy = coords(p)
   if xy then s = s .. " " .. xy end
-  if p.seen then s = s .. " (where you saw it)" end
+  if p.seen then s = s .. (p.by and (" (seen by " .. p.by .. ")") or " (seen in Forever)") end
   return s
 end
 
@@ -537,6 +541,10 @@ function ns.chainLines(id, who)
         if #why > 0 then lines[#lines + 1] = "      " .. table.concat(why, "; ") end
       elseif i == current and st == "ready" and q and q.finish then
         lines[#lines + 1] = "      turn in: " .. ns.placeText(q.finish)
+      elseif i == current and st == "log" then
+        for _, o in ipairs((inLog(s) or {}).objectives or {}) do
+          if o.text then lines[#lines + 1] = "      " .. (o.done and (C.teal .. o.text .. C.r) or o.text) end
+        end
       end
     end
     if done == #ch.steps then lines[#lines + 1] = C.teal .. "Chain complete." .. C.r end
@@ -572,6 +580,18 @@ function ns.showChain(id)
     say(ns.questTitle(id) .. ": " .. STATUS_TEXT[st] .. ((#why > 0) and (", " .. table.concat(why, "; ")) or "") .. ". Starts: " .. ns.placeText((quest(id) or {}).start))
   end
   if ns.refreshPins then ns.refreshPins() end
+end
+
+-- One chain's state for you: current step, a one-letter status, steps done, total.
+-- l = in log, r = ready to turn in, a = can take it, w = not yet, x = not for you, d = chain done
+local CODE = { log = "l", ready = "r", available = "a", locked = "w", notforyou = "x", unknown = "w" }
+function ns.chainState(rootOrStep, who)
+  who = who or me()
+  local ch = ns.chainOf(rootOrStep, who)
+  local done, cur = ns.chainProgress(ch, who)
+  if not cur then return { root = ch.root, cur = ch.last, code = "d", done = done, total = #ch.steps, ch = ch } end
+  local st = ns.canTake(ch.steps[cur], who)
+  return { root = ch.root, cur = ch.steps[cur], code = CODE[st] or "w", done = done, total = #ch.steps, pos = cur, ch = ch }
 end
 
 -- Chains you're on: one entry per chain (quests in your log), and its next step.
@@ -754,6 +774,7 @@ ns.on("QUEST_DETAIL", function()
     if not known and not r then e.after = lastTurnIn.id end   -- only for quests the Classic data doesn't have
   end
   L[id] = e
+  if ns.onGiverLearned then pcall(ns.onGiverLearned, id, e) end
   local n = 0
   for _ in pairs(L) do n = n + 1 end
   if n > 3000 then   -- keep the oldest out
@@ -824,6 +845,36 @@ ns.on("QUEST_TURNED_IN", function(questID)
   ns.after(1, function() if ns.refreshPins then ns.refreshPins() end end)
 end)
 
+-- Quests in your log: remember the level the game shows (Forever changes some).
+ns.on("QUEST_LOG_UPDATE", function()
+  if not ns.setting("chains") then return end
+  local L = learned()
+  for _, lq in ipairs((ns.char() or {}).quests or {}) do
+    local r = lq.id and QD.q[lq.id]
+    if lq.id and type(lq.level) == "number" and lq.level > 0 and (not r or r[2] ~= lq.level) then
+      L[lq.id] = L[lq.id] or { seen = time() }
+      if L[lq.id].lvl ~= lq.level then L[lq.id].lvl = lq.level; cache[lq.id] = nil end
+    end
+  end
+end)
+
+-- A quest giver another Waymark player saw (party sharing). Never overwrites what you saw yourself.
+function ns.learnGiver(id, from, npc, nid, mapID, x, y, zone, title)
+  id = tonumber(id)
+  if not id or not npc or npc == "" then return false end
+  local L = learned()
+  local e = L[id] or {}
+  if e.npc and not e.by then return false end
+  e.npc, e.nid, e.mapID, e.x, e.y, e.zone, e.by = npc, tonumber(nid), tonumber(mapID), tonumber(x), tonumber(y), zone, from
+  e.t = e.t or ((title and title ~= "") and title or nil)
+  e.seen = e.seen or time()
+  L[id] = e
+  resetIndex()
+  return true
+end
+ns.chainLearned = learned
+ns.chainResetIndex = resetIndex
+
 ns.on("PLAYER_LOGIN", function()
   loadDone()
   ns.after(5, loadDone)   -- the list can arrive a little after login
@@ -851,6 +902,15 @@ function ns.chainSnapshot()
     if nx then
       local nq = quest(nx)
       e.next = { id = nx, title = ns.questTitle(nx), status = (ns.canTake(nx, who)), start = ns.placeText(nq and nq.start), min = nq and nq.min }
+    end
+    -- party members' place in this chain (from their Waymark), for the phone
+    for name, pc in pairs(ns.partyChains and ns.partyChains() or {}) do
+      local ps = pc.chains[ch.root]
+      if ps then
+        e.party = e.party or {}
+        e.party[#e.party + 1] = { name = name, step = (ps.done or 0) + 1, total = ps.total, quest = ns.questTitle(ps.cur),
+                                  status = ns.CHAIN_CODE_TEXT and ns.CHAIN_CODE_TEXT[ps.code] or ps.code }
+      end
     end
     if missing and missing[1] then
       local mq = quest(missing[1])

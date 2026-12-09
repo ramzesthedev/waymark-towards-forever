@@ -202,6 +202,9 @@ def chain_entry(e):
     for k in ("next", "needs"):
         if isinstance(e.get(k), dict):
             out[k] = {kk: e[k].get(kk) for kk in ("id", "title", "status", "start", "min") if e[k].get(kk) is not None}
+    party = [p for p in as_list(e.get("party")) if isinstance(p, dict)]
+    if party:
+        out["party"] = [{k: p.get(k) for k in ("name", "step", "total", "quest", "status")} for p in party[:4]]
     return out
 
 

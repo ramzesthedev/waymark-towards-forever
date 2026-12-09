@@ -18,6 +18,7 @@ XPGuard.lua
 Plan.lua
 QuestData.lua
 Chains.lua
+ChainsParty.lua
 Brief.lua
 Verses.lua
 People.lua

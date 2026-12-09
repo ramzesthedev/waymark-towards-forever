@@ -410,6 +410,8 @@ local DEFAULTS = {
   chainTooltip = true, -- Quest chains: lines on quest givers' tooltips
   chainPins = true,    -- Quest chains: next step, turn-ins and plan quests on the world map
   chainChat = true,    -- Quest chains: a chat line when you take or finish a chain step
+  chainPanel = true,   -- Quest chains: the small panel with your chains (and your party's)
+  chainParty = true,   -- Quest chains: share your place in each chain with your party's Waymark
 }
 
 local function initDB()
@@ -654,7 +656,8 @@ OPTION_HELP = {
   market = "Market", marketRecord = "remember auction prices you see", marketSell = "sell list",
   duels = "Ranked duels", duelRuleset = "duel rules you offer (open, level, bracket)",
   chains = "Quest chains", chainTooltip = "quest lines on quest givers' tooltips", chainPins = "next chain step on the world map",
-  chainChat = "chat line when you take or finish a chain step",
+  chainChat = "chat line when you take or finish a chain step", chainPanel = "the Quest chains panel",
+  chainParty = "share your place in each chain with your party",
 }
 ns.CHOICES = {
   partnersMode = { "ask", "list" },
